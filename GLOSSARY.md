@@ -36,6 +36,14 @@ _Avoid_: Time report, worklog
 The narrow column of icons down the web app's left edge that opens its four pages, Calendar, Tasks, Insights and Settings, with the account and the theme at its foot.
 _Avoid_: Sidebar, navbar
 
+**Settings category**:
+One part of Settings, listed with a one-line state beside the open one: Overview, Calendars, Spaces, Connections, Agents and MCP clients. The overview shows a failing connection first, and each category has its own address, such as `/settings/calendars`.
+_Avoid_: Settings page, tab, section
+
+**On the calendar**:
+Whether a synced calendar's events are drawn on the calendar. This browser remembers the choice, and a calendar off the calendar stays synced and still counts toward free time.
+_Avoid_: Shown, visible, on screen
+
 **Backup**:
 A full copy of the database, named `ras-<Prague time>.db`, in the R2 bucket. Cloud Scheduler asks for one every night through the backup route, and the owner takes one with `ras backup`.
 _Avoid_: Snapshot, dump, export

@@ -1,12 +1,19 @@
 {
   "title": "Nastavení",
+  "categories": "Kategorie nastavení",
   "failed": "Změna se neuložila.",
+  "overview": {
+    "title": "Přehled",
+    "description": "Nejdřív to, co potřebuje tebe, potom stav všeho ostatního.",
+    "failing": "Selhávající připojení"
+  },
   "spaces": {
     "title": "Prostory",
     "description": "Kam patří část tvé práce a do kterého kalendáře jdou její pracovní bloky.",
     "color": "Barva",
     "name": "Název",
     "calendar": "Kalendář pro pracovní bloky",
+    "blocksGoTo": "Pracovní bloky jdou do",
     "noCalendar": "Bez kalendáře",
     "default": "Výchozí",
     "archived": "Archivovaný",
@@ -17,12 +24,13 @@
   },
   "calendars": {
     "title": "Kalendáře",
-    "description": "Do kalendářů účtů Outlook a Google připojených k ras se zapisují události a bloky; ostatní se jen zobrazují. Vypnutý kalendář se nepočítá do volného času a nepřijímá zápisy; kalendář skrytý na obrazovce kalendáře zůstává zapnutý.",
+    "description": "Synchronizované kalendáře se počítají do volného času a do zapisovatelných se zapisují události a pracovní bloky. Kalendář skrytý v kalendáři zůstává synchronizovaný; které jsou skryté, si pamatuje tento prohlížeč.",
     "writable": "Zapisovatelný",
     "readonly": "Jen ke čtení",
-    "enabled": "Zapnutý",
-    "onScreen": "Na obrazovce kalendáře",
-    "none": "Zatím není synchronizovaný žádný kalendář."
+    "none": "Zatím není synchronizovaný žádný kalendář.",
+    "onTheCalendar": "V kalendáři",
+    "synced": "Synchronizovaný",
+    "blocksOf": "Pracovní bloky prostoru {{spaces}}"
   },
   "connections": {
     "title": "Připojení",
@@ -65,10 +73,24 @@
     "revokeDescription": "Přístup ztratí okamžitě a musí se znovu přihlásit a požádat o tvůj souhlas.",
     "keep": "Ponechat"
   },
-  "parts": {
-    "label": "Stránky nastavení",
-    "general": "Obecné",
-    "calendars": "Kalendáře",
-    "connections": "Připojení"
+  "week": {
+    "label": "Tento týden, jak ho tato nastavení kreslí"
+  },
+  "summary": {
+    "needsYou_one": "{{count}} věc potřebuje tebe",
+    "needsYou_few": "{{count}} věci potřebují tebe",
+    "needsYou_many": "{{count}} věcí potřebuje tebe",
+    "needsYou_other": "{{count}} věcí potřebuje tebe",
+    "allGood": "Vše v pořádku",
+    "calendars": "Synchronizované: {{synced}} · skryté: {{hidden}}",
+    "spaces_one": "{{count}} prostor · výchozí {{name}}",
+    "spaces_few": "{{count}} prostory · výchozí {{name}}",
+    "spaces_many": "{{count}} prostorů · výchozí {{name}}",
+    "spaces_other": "{{count}} prostorů · výchozí {{name}}",
+    "noDefault": "žádný",
+    "failing": "Selhává: {{count}}",
+    "connected": "Připojeno {{connected}} z {{count}}",
+    "agents": "Aktivní: {{count}}",
+    "clients": "Připojené: {{count}}"
   }
 }

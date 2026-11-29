@@ -52,18 +52,12 @@ describe("the console", () => {
         yield* marked("Insights")
 
         yield* rail.getByRole("link", { name: "Settings" }).click()
-        yield* page.getByText("MCP clients").waitFor()
+        yield* page.getByRole("heading", { name: "Overview", level: 2 }).waitFor()
         yield* marked("Settings")
-        const parts = page.getByRole("navigation", { name: "Settings pages" })
-        yield* parts.getByRole("link", { name: "Calendars" }).click()
-        yield* page.getByText("On the calendar screen").first().waitFor()
+        const categories = page.getByRole("navigation", { name: "Settings categories" })
+        yield* categories.getByRole("link").filter({ hasText: "Calendars" }).click()
+        yield* page.getByRole("heading", { name: "Calendars", level: 2 }).waitFor()
         assert.strictEqual((yield* page.url).pathname, "/settings/calendars")
-        yield* parts.getByRole("link", { name: "Connections" }).click()
-        yield* page.getByText("Sample data").first().waitFor()
-        assert.strictEqual((yield* page.url).pathname, "/settings/connections")
-        yield* parts.getByRole("link", { name: "General" }).click()
-        yield* page.getByText("MCP clients").waitFor()
-        assert.strictEqual((yield* page.url).pathname, "/settings")
         yield* marked("Settings")
       })
     )
@@ -113,7 +107,7 @@ describe("the console", () => {
       Effect.gen(function* () {
         const page = yield* Suite.signedInPage
         const slug = Global.AgentSlug.make(`console-${crypto.randomUUID().slice(0, 8)}`)
-        yield* page.goto("/settings")
+        yield* page.goto("/settings/agents")
 
         yield* page.getByLabel("slug").fill(slug)
         yield* page.getByLabel("Name", { exact: true }).last().fill("Console agent")

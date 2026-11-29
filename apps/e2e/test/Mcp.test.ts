@@ -108,13 +108,12 @@ describe("the MCP connector", () => {
         yield* Mcp.connect(token)
 
         const page = yield* Suite.signedInPage
-        yield* page.goto("/settings")
-        const revoke = page.getByRole("button", { name: "Revoke" })
-        const row = page
-          .locator("div")
+        yield* page.goto("/settings/clients")
+        yield* page
+          .getByRole("listitem")
           .filter({ has: page.getByText(name, { exact: true }) })
-          .filter({ has: revoke })
-        yield* row.last().getByRole("button", { name: "Revoke" }).click()
+          .getByRole("button", { name: "Revoke" })
+          .click()
         yield* page
           .getByRole("dialog", { name: `Revoke ${name}?` })
           .getByRole("button", { name: "Revoke" })

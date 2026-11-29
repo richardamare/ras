@@ -1,13 +1,14 @@
-import * as React from "react"
 import * as ReactQuery from "@tanstack/react-query"
 import * as LucideReact from "lucide-react"
 import * as ReactI18next from "react-i18next"
 import * as Sonner from "sonner"
 
+import * as LoadingButton from "@/components/loading-button"
 import * as Badge from "@/components/ui/badge"
 import * as Button from "@/components/ui/button"
 import * as Skeleton from "@/components/ui/skeleton"
 import * as SettingsSection from "@/features/settings/components/settings-section"
+import * as Connections from "@/features/settings/lib/connections"
 import * as Work from "@/features/tasks/lib/work"
 import * as Queries from "@/lib/api/generated/@tanstack/react-query.gen"
 import type * as Api from "@/lib/api/generated/types.gen"
@@ -50,61 +51,63 @@ function ConnectAccount({ kind, connected }: { kind: keyof typeof connects; conn
   )
 }
 
-function ConnectionRow({ connection }: { connection: Api.SourceConnectionEncoded }) {
+/** One outside system with its state; a check writes what it found into the list every category reads. */
+export function ConnectionRow({ connection }: { connection: Api.SourceConnectionEncoded }) {
   const { t } = ReactI18next.useTranslation("Settings")
-  const [checked, setChecked] = React.useState<Api.SourceConnectionEncoded | null>(null)
+  const client = ReactQuery.useQueryClient()
   const check = ReactQuery.useMutation({
     ...Queries.globalCheckConnectionMutation(),
-    onSuccess: setChecked,
+    onSuccess: (checked) =>
+      client.setQueryData<ReadonlyArray<Api.SourceConnectionEncoded>>(
+        Queries.globalConnectionsQueryKey(),
+        (connections) => (connections === undefined ? undefined : Connections.withChecked(connections, checked))
+      ),
     onError: (error) => Sonner.toast.error(Work.reasonOf(error) ?? t("failed"))
   })
-  const shown = checked ?? connection
-  const Icon = icons[shown.kind]
+  const Icon = icons[connection.kind]
 
   return (
     <SettingsSection.Row>
       <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-      <span className="font-medium">{t(`connections.kind.${shown.kind}`)}</span>
-      <Badge.Badge variant={badges[shown.state]}>{t(`connections.state.${shown.state}`)}</Badge.Badge>
+      <span className="font-medium">{t(`connections.kind.${connection.kind}`)}</span>
+      <Badge.Badge variant={badges[connection.state]}>{t(`connections.state.${connection.state}`)}</Badge.Badge>
       <span className="ms-auto flex items-center gap-2">
-        {(shown.kind === "outlook" || shown.kind === "google") && shown.state !== "sample" && (
-          <ConnectAccount kind={shown.kind} connected={shown.state !== "notConfigured"} />
+        {(connection.kind === "outlook" || connection.kind === "google") && connection.state !== "sample" && (
+          <ConnectAccount kind={connection.kind} connected={connection.state !== "notConfigured"} />
         )}
-        {shown.state !== "sample" && shown.state !== "notConfigured" && (
-          <Button.Button
+        {connection.state !== "sample" && connection.state !== "notConfigured" && (
+          <LoadingButton.LoadingButton
             size="sm"
             variant="ghost"
-            disabled={check.isPending}
-            onClick={() => check.mutate({ path: { kind: shown.kind } })}
+            loading={check.isPending}
+            onClick={() => check.mutate({ path: { kind: connection.kind } })}
           >
-            <LucideReact.RefreshCwIcon className={check.isPending ? "animate-spin" : undefined} />
+            {!check.isPending && <LucideReact.RefreshCwIcon />}
             {t("connections.check")}
-          </Button.Button>
+          </LoadingButton.LoadingButton>
         )}
       </span>
-      {shown.detail !== null && (
+      {connection.detail !== null && (
         <p
-          className={`basis-full text-sm break-words ${shown.state === "failing" ? "text-destructive" : "text-muted-foreground"}`}
+          className={`basis-full text-xs break-words ${connection.state === "failing" ? "text-destructive" : "text-muted-foreground"}`}
         >
-          {shown.detail}
+          {connection.detail}
         </p>
       )}
     </SettingsSection.Row>
   )
 }
 
-export function ConnectionsPage() {
+export function ConnectionsPane() {
   const { t } = ReactI18next.useTranslation("Settings")
   const connections = ReactQuery.useQuery(Queries.globalConnectionsOptions())
 
+  if (connections.isPending) return <Skeleton.Skeleton className="h-24" />
   return (
-    <div className="grid max-w-4xl gap-4">
-      <SettingsSection.Section title={t("connections.title")} description={t("connections.description")}>
-        {connections.isPending && <Skeleton.Skeleton className="h-24" />}
-        {(connections.data ?? []).map((connection) => (
-          <ConnectionRow key={connection.kind} connection={connection} />
-        ))}
-      </SettingsSection.Section>
-    </div>
+    <SettingsSection.List label={t("connections.title")}>
+      {(connections.data ?? []).map((connection) => (
+        <ConnectionRow key={connection.kind} connection={connection} />
+      ))}
+    </SettingsSection.List>
   )
 }
