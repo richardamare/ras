@@ -46,6 +46,13 @@ const panelOf = (page: Browser.Page) => page.getByRole("complementary", { name: 
 /** A task card in the panel, by its title. */
 const cardOf = (page: Browser.Page, title: string) => panelOf(page).locator("li").filter({ hasText: title })
 
+/** Waits for the task titled `title` to open in the panel, and checks no task dialog opened over the page. */
+const taskInPanel = (page: Browser.Page, title: string) =>
+  Effect.gen(function* () {
+    yield* panelOf(page).getByRole("heading", { name: title }).waitFor()
+    assert.strictEqual(yield* page.getByRole("dialog").count, 0)
+  })
+
 describe("the console's calendar", () => {
   layer(Suite.layer, { excludeTestServices: true })("in Chromium", (it) => {
     it.effect("switches between the day, week and month views and steps through time", () =>
@@ -416,6 +423,77 @@ describe("the console's calendar", () => {
       })
     )
 
+    it.effect("opens a task card in the panel, and goes back to the tab it came from", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Looked at"), space: space.id } })
+        yield* client.work.changeTask({ params: { id: task.id }, payload: { status: "review", comment: "Look." } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto("/")
+
+        const panel = panelOf(page)
+        yield* panel.getByRole("tab", { name: /^Review/ }).click()
+        yield* cardOf(page, task.title).click()
+        yield* taskInPanel(page, task.title)
+        yield* panel.getByText("Look.").waitFor()
+        yield* page.waitForURL((url) => url.searchParams.get("task") === task.id)
+
+        yield* panel.getByRole("button", { name: "Back to Review" }).click()
+        yield* panel.getByRole("tab", { name: /^Review/, selected: true }).waitFor()
+        yield* panel.getByRole("heading", { name: task.title }).waitFor({ state: "detached" })
+        yield* page.waitForURL((url) => !url.searchParams.has("task"))
+      })
+    )
+
+    it.effect("opens the task the address names in the panel, and starts, stops and finishes it there", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Linked"), space: space.id } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/?task=${task.id}`)
+        yield* taskInPanel(page, task.title)
+
+        const panel = panelOf(page)
+        yield* panel.getByRole("button", { name: "Start" }).click()
+        const running = yield* becomes(client.work.running(), (found) => found?.task === task.id)
+        yield* panel.getByText("Running", { exact: true }).waitFor()
+        yield* panel.getByRole("button", { name: "Stop" }).click()
+        yield* becomes(client.work.running(), (found) => found === null)
+        // A stopped block lasts a minute at least; removing it frees that minute for the other tests' timers.
+        yield* client.work.remove({ params: { id: running!.id } })
+
+        yield* panel.getByRole("checkbox", { name: `Mark done: ${task.title}` }).click()
+        yield* Effect.repeat(client.work.task({ params: { id: task.id } }), {
+          until: (found) => found.status === "done",
+          schedule: Schedule.spaced(Duration.millis(200)),
+          times: 50
+        })
+      })
+    )
+
+    it.effect("opens the running block's task from the header in the panel", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Ticking"), space: space.id } })
+        const block = yield* client.work.start({ payload: { task: task.id } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto("/")
+
+        yield* page
+          .getByRole("banner")
+          .getByRole("status", { name: "Running work block" })
+          .getByRole("button", { name: task.title })
+          .click()
+        yield* taskInPanel(page, task.title)
+
+        yield* client.work.stop()
+        yield* client.work.remove({ params: { id: block.id } })
+      })
+    )
+
     it.effect("shows a deadline this week in the all-day row, and opens its task from there", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
@@ -428,7 +506,7 @@ describe("the console's calendar", () => {
         yield* page.goto(`/?view=week&date=${date}`)
 
         yield* page.getByRole("button", { name: `Deadline: ${task.title}` }).click()
-        yield* page.getByRole("dialog", { name: task.title }).waitFor()
+        yield* taskInPanel(page, task.title)
       })
     )
 
@@ -492,7 +570,9 @@ describe("the console's calendar", () => {
 
         yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
         yield* page.getByRole("button", { name: "Open task" }).click()
-        yield* page.getByRole("dialog", { name: task.title }).waitFor()
+        yield* taskInPanel(page, task.title)
+        yield* panelOf(page).getByText("Planned", { exact: true }).waitFor()
+        yield* page.waitForURL((url) => url.searchParams.get("task") === task.id && !url.searchParams.has("item"))
 
         yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
         yield* page.getByRole("button", { name: "Remove block" }).click()

@@ -9,6 +9,7 @@ import * as Button from "@/components/ui/button"
 import * as Skeleton from "@/components/ui/skeleton"
 import * as ItemDetail from "@/features/calendar/components/item-detail"
 import * as PanelBits from "@/features/calendar/components/panel-bits"
+import * as TaskDetail from "@/features/tasks/components/task-detail"
 import type * as Grid from "@/features/calendar/lib/grid"
 import * as Plan from "@/features/calendar/lib/plan"
 import * as Url from "@/features/calendar/lib/url"
@@ -19,6 +20,8 @@ import * as Utils from "@/lib/utils"
 
 interface Props {
   readonly item: Grid.Item | null
+  /** The task open in the panel, and the comment in it a link points at; it takes the panel over an open item. */
+  readonly task: { readonly id: string; readonly comment: string | null } | null
   /** The events in view, where Inbox finds the invitations to answer. */
   readonly events: ReadonlyArray<Api.EventEncoded>
   readonly calendars: ReadonlyArray<Api.CalendarEncoded>
@@ -31,11 +34,12 @@ interface Props {
 }
 
 /**
- * The column beside the grid: Plan, Inbox and Review list what waits on the owner, and a selected event or block opens
- * here in their place, so the grid stays in view.
+ * The column beside the grid: Plan, Inbox and Review list what waits on the owner, and a selected event, block or task
+ * opens here in their place, so the grid stays in view.
  */
 export function CalendarPanel({
   item,
+  task,
   events,
   calendars,
   now,
@@ -68,47 +72,62 @@ export function CalendarPanel({
     <section aria-label={title} className="grid gap-1.5">
       <PanelBits.SectionTitle count={list.length}>{title}</PanelBits.SectionTitle>
       <ul className="grid gap-1.5">
-        {list.map((task) => (
+        {list.map((one) => (
           <PanelBits.TaskCard
-            key={task.id}
-            task={task}
-            project={task.project === null ? undefined : projectNames.get(task.project)}
+            key={one.id}
+            task={one}
+            project={one.project === null ? undefined : projectNames.get(one.project)}
             remaining={TaskTime.remaining(
-              task.estimate,
-              allBlocks.filter((block) => block.task === task.id),
+              one.estimate,
+              allBlocks.filter((block) => block.task === one.id),
               now
             )}
-            onOpen={() => onOpenTask(task.id)}
+            onOpen={() => onOpenTask(one.id)}
           />
         ))}
       </ul>
     </section>
   )
 
+  const detail =
+    task !== null ? (
+      <div className="flex min-h-0 flex-1 flex-col gap-4 pb-4">
+        <TaskDetail.TaskDetail
+          key={task.id}
+          id={task.id}
+          comment={task.comment}
+          frame={TaskDetail.panelFrame}
+          onClose={onClose}
+        />
+      </div>
+    ) : item !== null ? (
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <ItemDetail.ItemDetail
+          item={item}
+          calendars={calendars}
+          colorOf={colorOf}
+          onClose={onClose}
+          onEdit={onEdit}
+          onOpenTask={(block) => onOpenTask(block.task)}
+        />
+      </div>
+    ) : null
+
   return (
     <aside
       aria-label={t("panel.label")}
       className="flex w-80 shrink-0 flex-col overflow-hidden rounded-xl border bg-sidebar"
     >
-      {item !== null ? (
+      {detail !== null ? (
         <>
           <div className="flex h-12 shrink-0 items-center gap-1 border-b px-2">
             <Button.Button size="sm" variant="ghost" className="me-auto" onClick={onClose}>
               <LucideReact.ArrowLeftIcon />
               {t("panel.back", { tab: t(`panel.tab.${tab}`) })}
             </Button.Button>
-            <CopyLink.CopyLink url={Url.itemUrl(item)} className="size-7" />
+            {task === null && item !== null && <CopyLink.CopyLink url={Url.itemUrl(item)} className="size-7" />}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3">
-            <ItemDetail.ItemDetail
-              item={item}
-              calendars={calendars}
-              colorOf={colorOf}
-              onClose={onClose}
-              onEdit={onEdit}
-              onOpenTask={(block) => onOpenTask(block.task)}
-            />
-          </div>
+          {detail}
         </>
       ) : (
         <RadixUi.Tabs.Root
