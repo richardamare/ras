@@ -5,220 +5,53 @@ import * as ReactI18next from "react-i18next"
 import * as Nuqs from "nuqs"
 
 import * as IconButton from "@/components/icon-button"
-import * as Alert from "@/components/ui/alert"
 import * as Button from "@/components/ui/button"
 import * as Skeleton from "@/components/ui/skeleton"
+import * as InsightsReport from "@/features/insights/components/insights-report"
+import * as InsightsTimesheet from "@/features/insights/components/insights-timesheet"
 import * as UseChosenCalendars from "@/features/insights/hooks/use-chosen-calendars"
-import * as Hours from "@/features/insights/lib/hours"
+import * as UseLabels from "@/features/insights/hooks/use-labels"
 import * as Period from "@/features/insights/lib/period"
-import * as Timesheet from "@/features/insights/lib/timesheet"
 import * as Url from "@/features/insights/lib/url"
 import * as Work from "@/features/tasks/lib/work"
 import * as Queries from "@/lib/api/generated/@tanstack/react-query.gen"
-import type * as Api from "@/lib/api/generated/types.gen"
 import * as Prague from "@/lib/prague"
-import * as Utils from "@/lib/utils"
-import * as UseLabels from "@/features/insights/hooks/use-labels"
 
-function Time({ minutes, className }: { minutes: number; className?: string }) {
-  const { i18n } = ReactI18next.useTranslation("Insights")
-  return (
-    <span className={Utils.cn("inline-flex items-baseline gap-2 tabular-nums", className)}>
-      <span>{Hours.clock(minutes)}</span>
-      <span className="text-xs text-muted-foreground">{Hours.decimal(minutes, i18n.language)}</span>
-    </span>
-  )
-}
-
-function Section({ title, total, children }: { title: string; total?: number; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2 rounded-xl border bg-card p-4" aria-label={title}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {total !== undefined && <Time minutes={total} className="text-sm font-semibold" />}
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function Line({ label, minutes, inset }: { label: string; minutes: number; inset?: boolean }) {
-  return (
-    <li
-      className={Utils.cn("flex items-baseline justify-between gap-3 text-sm", inset && "ps-4 text-muted-foreground")}
-    >
-      <span className="min-w-0 truncate">{label}</span>
-      <Time minutes={minutes} />
-    </li>
-  )
-}
-
-function EventList({ events }: { events: ReadonlyArray<UseLabels.ShownEvent> }) {
-  const { t } = ReactI18next.useTranslation("Insights")
-  const labels = UseLabels.useLabels()
-  return (
-    <ul className="mt-1 flex flex-col gap-0.5">
-      {events.map((event) => (
-        <li key={event.event} className="flex flex-wrap items-baseline gap-x-3 text-sm">
-          <span className="font-medium">{event.title || t("untitled")}</span>
-          <span className="text-muted-foreground tabular-nums">{labels.when(event)}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Report({
-  insights,
-  weekBefore,
-  calendars,
-  work
+function Switch<A extends string>({
+  label,
+  options,
+  value,
+  name,
+  onChange
 }: {
-  insights: UseLabels.Insights
-  weekBefore: UseLabels.Insights | undefined
-  calendars: ReadonlyArray<Api.CalendarEncoded>
-  work: Parameters<typeof Timesheet.timesheet>[1]
+  readonly label: string
+  readonly options: ReadonlyArray<A>
+  readonly value: A
+  readonly name: (option: A) => string
+  readonly onChange: (option: A) => void
 }) {
-  const { t } = ReactI18next.useTranslation("Insights")
-  const labels = UseLabels.useLabels()
-  const kind = insights.period.kind
-  const names = new Map(calendars.map((calendar) => [calendar.id, calendar.name]))
-  const lines = Timesheet.timesheet(insights.workBlocks.blocks, work)
-
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-4">
-        <section className="flex flex-col rounded-xl border bg-card p-4" aria-label={t("taken")}>
-          <span className="text-sm text-muted-foreground">{t("taken")}</span>
-          <Time minutes={insights.taken} className="text-3xl font-semibold" />
-        </section>
-        <section className="flex flex-col rounded-xl border bg-card p-4" aria-label={t("planned")}>
-          <span className="text-sm text-muted-foreground">{t("planned")}</span>
-          <Time minutes={insights.planned} className="text-3xl text-muted-foreground" />
-        </section>
-        {weekBefore !== undefined && (
-          <section className="flex flex-col rounded-xl border bg-card p-4" aria-label={t("weekBefore")}>
-            <span className="text-sm text-muted-foreground">{t("weekBefore")}</span>
-            <Time minutes={weekBefore.taken} className="text-3xl" />
-          </section>
-        )}
-      </div>
-
-      {insights.unanswered.length > 0 && (
-        <Alert.Alert variant="warning">
-          <LucideReact.TriangleAlertIcon />
-          <Alert.AlertTitle>{t("unanswered.title")}</Alert.AlertTitle>
-          <Alert.AlertDescription>
-            {t("unanswered.hint")}
-            <EventList events={insights.unanswered} />
-          </Alert.AlertDescription>
-        </Alert.Alert>
-      )}
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Section title={t(`parts.${kind}`)}>
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th />
-                <th className="text-start font-medium">{weekBefore === undefined ? t("taken") : t("thisWeek")}</th>
-                <th className="text-start font-medium">{t("planned")}</th>
-                {weekBefore !== undefined && <th className="text-start font-medium">{t("weekBefore")}</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {insights.parts.map((part, index) => (
-                <tr key={part.first}>
-                  <td className="py-0.5 pe-3 first-letter:uppercase">{labels.part(kind, part)}</td>
-                  <td>
-                    <Time minutes={part.taken} />
-                  </td>
-                  <td className="text-muted-foreground">
-                    <Time minutes={part.planned} />
-                  </td>
-                  {weekBefore !== undefined && (
-                    <td>
-                      <Time minutes={weekBefore.parts[index]?.taken ?? 0} />
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Section>
-
-        <Section title={t("perCalendar")}>
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th />
-                <th className="text-start font-medium">{t("taken")}</th>
-                <th className="text-start font-medium">{t("planned")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {insights.calendars.map((calendar) => (
-                <tr key={calendar.calendar}>
-                  <td className="py-0.5 pe-3">{names.get(calendar.calendar) ?? calendar.calendar}</td>
-                  <td>
-                    <Time minutes={calendar.taken} />
-                  </td>
-                  <td className="text-muted-foreground">
-                    <Time minutes={calendar.planned} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Section>
-
-        <Section title={t("workBlocks")} total={insights.workBlocks.minutes}>
-          {lines.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("nothing")}</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {lines.flatMap((line) => [
-                <Line key={`p-${line.project}`} label={line.project ?? t("noProject")} minutes={line.minutes} />,
-                ...line.tasks.map((task) => (
-                  <Line
-                    key={`t-${line.project}-${task.task}`}
-                    label={task.task ?? t("unknownTask")}
-                    minutes={task.minutes}
-                    inset
-                  />
-                ))
-              ])}
-            </ul>
-          )}
-        </Section>
-
-        <Section title={t("otherEvents")} total={insights.otherEvents.minutes}>
-          {insights.otherEvents.titles.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("nothing")}</p>
-          ) : (
-            <ul className="flex flex-col gap-1">
-              {insights.otherEvents.titles.map((title) => (
-                <Line key={title.title} label={title.title || t("untitled")} minutes={title.minutes} />
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        {insights.unconfirmed.drafts.length > 0 && (
-          <Section title={t("unconfirmed.title")} total={insights.unconfirmed.minutes}>
-            <p className="text-sm text-muted-foreground">{t("unconfirmed.hint")}</p>
-            <EventList events={insights.unconfirmed.drafts} />
-          </Section>
-        )}
-      </div>
+    <div className="flex rounded-md border p-0.5" role="group" aria-label={label}>
+      {options.map((option) => (
+        <Button.Button
+          key={option}
+          size="sm"
+          variant={option === value ? "secondary" : "ghost"}
+          aria-pressed={option === value}
+          onClick={() => onChange(option)}
+        >
+          {name(option)}
+        </Button.Button>
+      ))}
     </div>
   )
 }
 
+/** One period and one choice of calendars, read as the report or as the timesheet. */
 export function InsightsPage() {
   const { t } = ReactI18next.useTranslation("Insights")
   const labels = UseLabels.useLabels()
-  const [{ period, date }, setUrl] = Nuqs.useQueryStates(Url.params)
+  const [{ view, period, date }, setUrl] = Nuqs.useQueryStates(Url.params)
   const today = Prague.today()
   const anchor = date ?? today
   const calendars = ReactQuery.useQuery(Queries.calendarCalendarsOptions())
@@ -226,27 +59,16 @@ export function InsightsPage() {
   const { chosen, toggle } = UseChosenCalendars.useChosenCalendars(
     calendars.data === undefined ? undefined : shown.map((calendar) => calendar.id)
   )
+  const counted = shown.filter((calendar) => chosen.includes(calendar.id))
   const ticked = chosen.length > 0
 
-  const insightsOf = (day: string, enabled: boolean) => ({
-    ...Queries.calendarInsightsOptions({ query: { kind: period, date: day, calendar: chosen.map(String) } }),
-    enabled
+  const insights = ReactQuery.useQuery({
+    ...Queries.calendarInsightsOptions({ query: { kind: period, date: anchor, calendar: chosen.map(String) } }),
+    enabled: ticked
   })
-  const insights = ReactQuery.useQuery(insightsOf(anchor, ticked))
-  const weekBefore = ReactQuery.useQuery(insightsOf(Period.step("week", anchor, -1), ticked && period === "week"))
 
-  const span =
-    insights.data === undefined
-      ? undefined
-      : { from: `${insights.data.first}T00:00`, to: `${Prague.addDays(insights.data.last, 1)}T00:00` }
-  const blocks = ReactQuery.useQuery({
-    ...Queries.workBlocksOptions({ query: span ?? { from: "", to: "" } }),
-    enabled: span !== undefined
-  })
-  const tasks = ReactQuery.useQuery(Queries.workTasksOptions())
-  const projects = ReactQuery.useQuery(Queries.workProjectsOptions())
-
-  const show = (kind: Period.Kind, day: string) => void setUrl({ period: kind, date: day }, { history: "push" })
+  const show = (next: Partial<{ view: Url.View; period: Period.Kind; date: string }>) =>
+    void setUrl(next, { history: "push" })
   const first = Period.first(period, anchor)
   const last = Prague.addDays(Period.step(period, first, 1), -1)
 
@@ -263,14 +85,12 @@ export function InsightsPage() {
           {Work.reasonOf(insights.error) ?? t("unreachable")}
         </p>
       )
-    if (insights.data === undefined) return <Skeleton.Skeleton className="h-64 w-full" />
-    return (
-      <Report
-        insights={insights.data}
-        weekBefore={period === "week" ? weekBefore.data : undefined}
-        calendars={shown}
-        work={{ blocks: blocks.data ?? [], tasks: tasks.data ?? [], projects: projects.data ?? [] }}
-      />
+    if (insights.data === undefined || calendars.data === undefined)
+      return <Skeleton.Skeleton className="h-64 w-full" />
+    return view === "report" ? (
+      <InsightsReport.InsightsReport insights={insights.data} calendars={counted} anchor={anchor} />
+    ) : (
+      <InsightsTimesheet.InsightsTimesheet insights={insights.data} calendars={chosen} />
     )
   }
 
@@ -281,21 +101,21 @@ export function InsightsPage() {
           <IconButton.IconButton
             label={t(`previous.${period}`)}
             variant="outline"
-            onClick={() => show(period, Period.step(period, anchor, -1))}
+            onClick={() => show({ date: Period.step(period, anchor, -1) })}
           >
             <LucideReact.ChevronLeftIcon />
           </IconButton.IconButton>
           <Button.Button
             variant="outline"
             disabled={Period.contains(period, anchor, today)}
-            onClick={() => show(period, today)}
+            onClick={() => show({ date: today })}
           >
             {t("today")}
           </Button.Button>
           <IconButton.IconButton
             label={t(`next.${period}`)}
             variant="outline"
-            onClick={() => show(period, Period.step(period, anchor, 1))}
+            onClick={() => show({ date: Period.step(period, anchor, 1) })}
           >
             <LucideReact.ChevronRightIcon />
           </IconButton.IconButton>
@@ -303,19 +123,20 @@ export function InsightsPage() {
         <h1 className="me-auto text-2xl font-semibold tracking-tight first-letter:uppercase">
           {labels.period(period, first, last)}
         </h1>
-        <div className="flex rounded-md border p-0.5" role="group" aria-label={t("period.label")}>
-          {Period.kinds.map((option) => (
-            <Button.Button
-              key={option}
-              size="sm"
-              variant={option === period ? "secondary" : "ghost"}
-              aria-pressed={option === period}
-              onClick={() => show(option, anchor)}
-            >
-              {t(`period.${option}`)}
-            </Button.Button>
-          ))}
-        </div>
+        <Switch
+          label={t("view.label")}
+          options={Url.views}
+          value={view}
+          name={(option) => t(`view.${option}`)}
+          onChange={(option) => show({ view: option })}
+        />
+        <Switch
+          label={t("period.label")}
+          options={Period.kinds}
+          value={period}
+          name={(option) => t(`period.${option}`)}
+          onChange={(option) => show({ period: option, date: anchor })}
+        />
       </div>
 
       <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-2">
