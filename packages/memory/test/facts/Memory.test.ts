@@ -104,14 +104,15 @@ describe("Fact", () => {
     )
   })
 
-  it("versions a file as git hashes its blob", () =>
+  it.effect("versions a file as git hashes its blob", () =>
     Effect.gen(function* () {
       const hashed = yield* Effect.promise(async () => {
         const run = Bun.spawn(["git", "hash-object", "--stdin"], { stdin: new TextEncoder().encode("Příliš\n") })
         return (await new Response(run.stdout).text()).trim()
       })
       assert.strictEqual(Fact.version("Příliš\n"), hashed)
-    }).pipe(Effect.runPromise))
+    })
+  )
 
   it("spots a token in a text", () => {
     assert.isTrue(Option.isSome(Fact.secretIn(`use ghp_${"a".repeat(36)}`)))

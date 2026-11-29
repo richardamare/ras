@@ -124,22 +124,22 @@ const compile = (kind: string, spec: typeof KindFile.Type): Result.Result<Kind, 
 const decode = Schema.decodeUnknownResult(RegistryFile)
 
 /** Reads `registry.yaml`; the error says what to fix in it. */
-export const parse = (content: string): Result.Result<Registry, string> => {
-  let raw: unknown
-  try {
-    raw = Bun.YAML.parse(content)
-  } catch (error) {
-    return Result.fail(`${file} is not valid YAML: ${error instanceof Error ? error.message : String(error)}`)
-  }
-  return Result.match(decode(raw), {
-    onFailure: (issue) => Result.fail(`${file} does not hold \`kinds\` as documented: ${issue.message}`),
-    onSuccess: (registry) => {
-      const compiled = Arr.map(Object.entries(registry.kinds), ([kind, spec]) => compile(kind, spec))
-      const [kinds, problems] = [Arr.getSuccesses(compiled), Arr.getFailures(compiled)]
-      return problems.length > 0 ? Result.fail(`${file}: ${problems.join(" ")}`) : Result.succeed({ kinds })
-    }
-  })
-}
+export const parse = (content: string): Result.Result<Registry, string> =>
+  Result.try({
+    try: () => Bun.YAML.parse(content),
+    catch: (error) => `${file} is not valid YAML: ${error instanceof Error ? error.message : String(error)}`
+  }).pipe(
+    Result.flatMap((raw) =>
+      Result.match(decode(raw), {
+        onFailure: (issue) => Result.fail(`${file} does not hold \`kinds\` as documented: ${issue.message}`),
+        onSuccess: (registry) => {
+          const compiled = Arr.map(Object.entries(registry.kinds), ([kind, spec]) => compile(kind, spec))
+          const [kinds, problems] = [Arr.getSuccesses(compiled), Arr.getFailures(compiled)]
+          return problems.length > 0 ? Result.fail(`${file}: ${problems.join(" ")}`) : Result.succeed({ kinds })
+        }
+      })
+    )
+  )
 
 /** Where a path falls in the registry: its kind, and the agent its `{agent}` folder or name names. */
 export interface Place {
