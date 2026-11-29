@@ -44,7 +44,7 @@ describe("the console's calendar", () => {
     it.effect("switches between the day, week and month views and steps through time", () =>
       Effect.gen(function* () {
         const page = yield* Suite.signedInPage
-        yield* page.goto("/calendar")
+        yield* page.goto("/")
         const views = page.getByRole("group", { name: "View" })
         yield* views.getByRole("button", { name: "Week", pressed: true }).waitFor()
 
@@ -69,7 +69,7 @@ describe("the console's calendar", () => {
         const date = yield* day(2)
         const dentist = yield* sampleEvent("Dentist", personal, date)
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${dentist.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${dentist.id}`)
 
         yield* page.getByRole("button", { name: "Edit" }).click()
         const dialog = page.getByRole("dialog", { name: "Dentist" })
@@ -82,7 +82,7 @@ describe("the console's calendar", () => {
         )
 
         const standup = yield* sampleEvent("Standup", work, date)
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${standup.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${standup.id}`)
         yield* page.getByText("Work takes no changes from ras").waitFor()
         yield* page.getByRole("button", { name: "Edit" }).waitFor({ state: "detached" })
       })
@@ -111,7 +111,7 @@ describe("the console's calendar", () => {
             })
           })
         )
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${gym.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${gym.id}`)
         const popover = page.locator('[data-slot="popover-content"]')
         yield* popover.getByText("Join:", { exact: false }).waitFor()
 
@@ -133,7 +133,7 @@ describe("the console's calendar", () => {
         const date = yield* day(2)
         const review = yield* sampleEvent("Quarterly review", work, date)
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${review.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${review.id}`)
 
         yield* page.getByText("Your reply:").waitFor()
         yield* page.getByRole("button", { name: "Maybe" }).click()
@@ -147,7 +147,7 @@ describe("the console's calendar", () => {
         Effect.gen(function* () {
           const client = yield* Suite.owner
           const page = yield* Suite.signedInPage
-          yield* page.goto("/calendar")
+          yield* page.goto("/")
           // The toolbar mounts again once the calendars load, which resets the toggle, so it is pressed after that.
           yield* page.getByRole("button", { name: "Calendars" }).waitFor()
           yield* page.getByRole("button", { name: "Draft", exact: true }).click()
@@ -192,7 +192,7 @@ describe("the console's calendar", () => {
     it.effect("creates a repeating event in a writable calendar from the new-event dialog", () =>
       Effect.gen(function* () {
         const page = yield* Suite.signedInPage
-        yield* page.goto("/calendar")
+        yield* page.goto("/")
         yield* page.getByRole("button", { name: "New event" }).click()
         const dialog = page.getByRole("dialog", { name: "New event" })
         yield* dialog.getByLabel("Title").fill(Suite.unique("Yoga"))
@@ -207,7 +207,7 @@ describe("the console's calendar", () => {
     it.effect("hides a calendar's events with the calendar filter", () =>
       Effect.gen(function* () {
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${yield* day(1)}`)
+        yield* page.goto(`/?view=day&date=${yield* day(1)}`)
         yield* page.getByText("Lunch").first().waitFor()
 
         yield* page.getByRole("button", { name: "Calendars" }).click()
@@ -225,7 +225,7 @@ describe("the console's calendar", () => {
         const date = yield* day(5)
         const page = yield* Suite.signedInPage
         const filled = Effect.gen(function* () {
-          yield* page.goto(`/calendar?view=week&date=${date}`)
+          yield* page.goto(`/?view=week&date=${date}`)
           yield* page.getByText("Holiday").first().waitFor()
           return yield* Effect.promise(() =>
             page.raw
@@ -257,7 +257,7 @@ describe("the console's calendar", () => {
         const task = yield* client.work.addTask({ payload: { title: Suite.unique("Dropped in"), space: space.id } })
         const date = yield* day(60)
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}`)
+        yield* page.goto(`/?view=day&date=${date}`)
 
         yield* page.getByRole("button", { name: "Plan tasks" }).click()
         const planner = page.getByRole("complementary", { name: "Plan tasks" })
@@ -279,14 +279,14 @@ describe("the console's calendar", () => {
           payload: { task: task.id, start: at(date, "09:00"), end: at(date, "10:00") }
         })
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
 
         yield* page.getByText("Planned work block").waitFor()
         yield* page.getByRole("button", { name: "Start" }).click()
         const running = yield* becomes(client.work.running(), (found) => found?.task === task.id)
 
-        yield* page.goto(`/calendar?view=day&date=${yield* day(0)}&item=${running!.id}`)
-        yield* page.getByRole("button", { name: "Stop" }).click()
+        yield* page.goto(`/?view=day&date=${yield* day(0)}&item=${running!.id}`)
+        yield* page.getByRole("dialog").getByRole("button", { name: "Stop" }).click()
         yield* becomes(client.work.running(), (found) => found === null)
       })
     )
@@ -301,7 +301,7 @@ describe("the console's calendar", () => {
           payload: { task: task.id, start: at(date, "09:00"), end: at(date, "10:00") }
         })
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
 
         yield* page.getByText("Planned work block").waitFor()
         yield* page.getByRole("button", { name: "Move", exact: true }).click()
@@ -311,11 +311,11 @@ describe("the console's calendar", () => {
         yield* dialog.getByRole("button", { name: "Move" }).click()
         yield* becomes(blocksOf(task.id, date), (blocks) => blocks[0]?.start === at(date, "13:00"))
 
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
         yield* page.getByRole("button", { name: "Open task" }).click()
         yield* page.getByRole("dialog", { name: task.title }).waitFor()
 
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
         yield* page.getByRole("button", { name: "Remove block" }).click()
         yield* becomes(blocksOf(task.id, date), (blocks) => blocks.length === 0)
       })
@@ -331,7 +331,7 @@ describe("the console's calendar", () => {
           payload: { task: task.id, start: at(date, "09:00"), end: at(date, "10:00") }
         })
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
 
         yield* page.getByText("Finished work block").waitFor()
         yield* page.getByRole("button", { name: "Move", exact: true }).click()
@@ -340,13 +340,13 @@ describe("the console's calendar", () => {
         yield* dialog.getByRole("button", { name: "Move" }).click()
         yield* becomes(client.work.task({ params: { id: task.id } }), (found) => found.spent === 120)
 
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
         yield* page.getByRole("button", { name: "Remove block" }).click()
         const confirm = page.getByRole("dialog", { name: "Remove this block?" })
         yield* confirm.getByRole("button", { name: "Keep block" }).click()
         assert.strictEqual((yield* blocksOf(task.id, date)).length, 1)
 
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
         yield* page.getByRole("button", { name: "Remove block" }).click()
         yield* confirm.getByRole("button", { name: "Remove block" }).click()
         yield* becomes(blocksOf(task.id, date), (blocks) => blocks.length === 0)
@@ -363,7 +363,7 @@ describe("the console's calendar", () => {
           payload: { task: task.id, start: at(date, "09:00"), end: at(date, "10:00"), draft: true }
         })
         const page = yield* Suite.signedInPage
-        yield* page.goto(`/calendar?view=day&date=${date}&item=${block.id}`)
+        yield* page.goto(`/?view=day&date=${date}&item=${block.id}`)
 
         yield* page.getByText("Draft work block").waitFor()
         yield* page.getByRole("button", { name: "Confirm draft" }).click()

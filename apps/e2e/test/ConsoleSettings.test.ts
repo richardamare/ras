@@ -112,7 +112,7 @@ describe("the console's settings", () => {
         const personalRow = row(page, page.getByText("Personal", { exact: true }))
         yield* personalRow.getByLabel("On the calendar screen").click()
         yield* personalRow.getByRole("checkbox", { name: "On the calendar screen", checked: false }).waitFor()
-        yield* page.goto("/calendar")
+        yield* page.goto("/")
         yield* page.getByRole("button", { name: /Calendars 3\/4/ }).waitFor()
       })
     )
@@ -126,16 +126,21 @@ describe("the console's settings", () => {
       })
     )
 
-    it.effect("switches to the dark theme and signs out from the account menu", () =>
+    it.effect("switches to the dark theme and signs out from the foot of the rail", () =>
       Effect.gen(function* () {
         const page = yield* Suite.signedInPage
         yield* page.goto("/")
-        yield* page.getByRole("button", { name: "Account menu" }).click()
-        yield* page.getByRole("menuitem", { name: "Theme" }).click()
+        yield* page
+          .getByRole("navigation", { name: "Pages", exact: true })
+          .getByRole("button", { name: "Theme" })
+          .click()
         yield* page.getByRole("menuitemradio", { name: "Dark" }).click()
         yield* page.locator("html.dark").waitFor({ state: "attached" })
 
-        yield* page.getByRole("button", { name: "Account menu" }).click()
+        yield* page
+          .getByRole("navigation", { name: "Pages", exact: true })
+          .getByRole("button", { name: "Account menu" })
+          .click()
         yield* page.getByRole("menuitem", { name: "Sign out" }).click()
         yield* page.getByRole("button", { name: "Sign in" }).waitFor()
       })

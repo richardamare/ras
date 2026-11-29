@@ -1,6 +1,5 @@
 import * as React from "react"
 import * as ReactQuery from "@tanstack/react-query"
-import * as ReactRouter from "@tanstack/react-router"
 import * as LucideReact from "lucide-react"
 import * as Nuqs from "nuqs"
 import * as ReactI18next from "react-i18next"
@@ -136,14 +135,7 @@ export function TasksPage() {
                       {task.project === null ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (
-                        <ReactRouter.Link
-                          to="/projects/$id"
-                          params={{ id: task.project }}
-                          onClick={(event) => event.stopPropagation()}
-                          className="rounded-sm underline-offset-4 hover:underline"
-                        >
-                          {projectNames.get(task.project)}
-                        </ReactRouter.Link>
+                        projectNames.get(task.project)
                       )}
                     </Table.TableCell>
                     <Table.TableCell>

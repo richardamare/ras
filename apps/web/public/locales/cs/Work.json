@@ -12,11 +12,9 @@
     "deadline": "Termín",
     "spent": "Stráveno",
     "estimate": "Odhad",
-    "space": "Prostor",
     "project": "Projekt",
     "title": "Úkol",
-    "next": "Další blok",
-    "progress": "Postup"
+    "next": "Další blok"
   },
   "status": {
     "inbox": "Inbox",
@@ -32,14 +30,9 @@
     "normal": "Běžná",
     "low": "Nízká"
   },
-  "board": {
-    "title": "Nástěnka",
-    "all": "{{what}}: vše",
-    "moveTitle": "Přesunout „{{task}}“ do stavu {{status}}",
-    "whatIsNeeded": "Napiš, co je potřeba.",
-    "whatToCheck": "Napiš, co zkontrolovat.",
-    "move": "Přesunout",
-    "empty": "Nic tu není"
+  "statusNote": {
+    "blocked": "Napiš, co je potřeba.",
+    "review": "Napiš, co zkontrolovat."
   },
   "tasks": {
     "title": "Úkoly",
@@ -49,23 +42,6 @@
     "all": "Všechny",
     "noMatch": "Žádný úkol neodpovídá."
   },
-  "projectStatus": {
-    "active": "Aktivní",
-    "paused": "Pozastavený",
-    "done": "Hotový"
-  },
-  "projects": {
-    "title": "Projekty",
-    "none": "Zatím žádné projekty.",
-    "notFound": "Projekt už neexistuje.",
-    "progress": "{{done}} z {{total}}",
-    "due": "Termín {{deadline}}",
-    "spent": "Stráveno {{spent}}",
-    "tasks": "Úkoly",
-    "upcoming": "Nadcházející bloky",
-    "noBlocks": "Žádné naplánované bloky.",
-    "draft": "návrh"
-  },
   "day": {
     "today": "Dnes",
     "tomorrow": "Zítra",
@@ -74,11 +50,11 @@
   "newTask": {
     "button": "Nový úkol",
     "title": "Nový úkol",
-    "hint": "Přistane na nástěnce ve stavu K udělání, pokud nezvolíš jinak.",
+    "hint": "Začne ve stavu K udělání, pokud nezvolíš jinak.",
     "noProject": "Bez projektu",
     "body": "Zadání",
     "create": "Vytvořit úkol",
-    "added": "{{title}} je na nástěnce."
+    "added": "Přidáno: {{title}}."
   },
   "brief": "Zadání",
   "comments_one": "{{count}} komentář",
@@ -149,5 +125,9 @@
       "running": "Běží",
       "done": "Hotový"
     }
+  },
+  "running": {
+    "label": "Běžící blok práce",
+    "none": "Nic neběží"
   }
 }
