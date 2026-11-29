@@ -24,6 +24,10 @@ _Avoid_: Backup (a backup is a full copy taken at one moment)
 The statistics of the time the events of the calendars the owner picks take per week, month and calendar quarter: the time already taken, and beside it the time still planned.
 _Avoid_: Calendar insights, calendar stats, report, dashboard
 
+**Timesheet**:
+Insights read as a table: the time each project, task and meeting took in a period, against the period's days, weeks or months, with totals both ways.
+_Avoid_: Time report, worklog
+
 **Backup**:
 A full copy of the database, named `ras-<Prague time>.db`, in the R2 bucket. Cloud Scheduler asks for one every night through the backup route, and the owner takes one with `ras backup`.
 _Avoid_: Snapshot, dump, export
