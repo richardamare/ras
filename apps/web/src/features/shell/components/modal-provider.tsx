@@ -3,8 +3,6 @@ import * as ReactRouter from "@tanstack/react-router"
 
 import * as ConfirmDialog from "@/components/confirm-dialog"
 import * as UseConfirmDialog from "@/hooks/use-confirm-dialog"
-import * as MoveDialog from "@/features/board/components/move-dialog"
-import * as UseMoveDialog from "@/features/board/hooks/use-move-dialog"
 import * as BlockMoveDialog from "@/features/tasks/components/block-move-dialog"
 import * as UseBlockMoveDialog from "@/features/tasks/hooks/use-block-move-dialog"
 import * as EventDialog from "@/features/calendar/components/event-dialog"
@@ -57,7 +55,6 @@ export function ModalProvider() {
     <>
       <TaskDialog.TaskDialog />
       <Slot useStore={UseNewTaskDialog.useNewTaskDialog} component={NewTaskDialog.NewTaskDialog} />
-      <Slot useStore={UseMoveDialog.useMoveDialog} component={MoveDialog.MoveDialog} />
       <Slot useStore={UseEventDialog.useEventDialog} component={EventDialog.EventDialog} />
       <Slot useStore={UseBlockMoveDialog.useBlockMoveDialog} component={BlockMoveDialog.BlockMoveDialog} />
       <Slot useStore={UseBlockDialog.useBlockDialog} component={WorkActions.BlockDialog} />

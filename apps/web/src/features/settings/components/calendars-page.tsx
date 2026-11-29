@@ -42,7 +42,6 @@ export function CalendarsPage() {
 
   return (
     <div className="grid max-w-4xl gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
       <SettingsSection.Section title={t("calendars.title")} description={t("calendars.description")}>
         {calendars.isPending && <Skeleton.Skeleton className="h-24" />}
         {calendars.data?.length === 0 && <p className="text-sm text-muted-foreground">{t("calendars.none")}</p>}

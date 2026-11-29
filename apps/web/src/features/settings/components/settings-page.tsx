@@ -259,10 +259,8 @@ function Clients() {
 }
 
 export function SettingsPage() {
-  const { t } = ReactI18next.useTranslation("Settings")
   return (
     <div className="grid max-w-4xl gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
       <Spaces />
       <Agents />
       <Clients />

@@ -82,7 +82,7 @@ function Details({ id, comment: pointed, onClose }: { id: string; comment: strin
   const move = (status: Work.Status) => {
     if (!Work.explained.includes(status)) return change.mutate({ path: { id }, body: { status } })
     if (text.trim() === "") {
-      Sonner.toast.info(t(status === "blocked" ? "board.whatIsNeeded" : "board.whatToCheck"))
+      Sonner.toast.info(t(status === "blocked" ? "statusNote.blocked" : "statusNote.review"))
       askForNote.current = true
       return
     }

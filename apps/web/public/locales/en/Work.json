@@ -12,11 +12,9 @@
     "deadline": "Deadline",
     "spent": "Time spent",
     "estimate": "Estimate",
-    "space": "Space",
     "project": "Project",
     "title": "Task",
-    "next": "Next block",
-    "progress": "Progress"
+    "next": "Next block"
   },
   "status": {
     "inbox": "Inbox",
@@ -32,14 +30,9 @@
     "normal": "Normal",
     "low": "Low"
   },
-  "board": {
-    "title": "Board",
-    "all": "{{what}}: all",
-    "moveTitle": "Move “{{task}}” to {{status}}",
-    "whatIsNeeded": "Say what is needed.",
-    "whatToCheck": "Say what to check.",
-    "move": "Move",
-    "empty": "Nothing here"
+  "statusNote": {
+    "blocked": "Say what is needed.",
+    "review": "Say what to check."
   },
   "tasks": {
     "title": "Tasks",
@@ -49,23 +42,6 @@
     "all": "All",
     "noMatch": "No task matches."
   },
-  "projectStatus": {
-    "active": "Active",
-    "paused": "Paused",
-    "done": "Done"
-  },
-  "projects": {
-    "title": "Projects",
-    "none": "No projects yet.",
-    "notFound": "The project is gone.",
-    "progress": "{{done}} of {{total}}",
-    "due": "Due {{deadline}}",
-    "spent": "{{spent}} spent",
-    "tasks": "Tasks",
-    "upcoming": "Upcoming blocks",
-    "noBlocks": "No blocks planned.",
-    "draft": "draft"
-  },
   "day": {
     "today": "Today",
     "tomorrow": "Tomorrow",
@@ -74,11 +50,11 @@
   "newTask": {
     "button": "New task",
     "title": "New task",
-    "hint": "It lands on the board in To do unless you say otherwise.",
+    "hint": "It starts in To do unless you say otherwise.",
     "noProject": "No project",
     "body": "Brief",
     "create": "Create task",
-    "added": "{{title}} is on the board."
+    "added": "{{title}} is added."
   },
   "brief": "Brief",
   "comments_one": "{{count}} comment",
@@ -147,5 +123,9 @@
       "running": "Running",
       "done": "Done"
     }
+  },
+  "running": {
+    "label": "Running work block",
+    "none": "Nothing running"
   }
 }

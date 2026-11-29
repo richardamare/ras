@@ -19,5 +19,5 @@ const search = Nuqs.createSerializer(params)
 /** The address of an event or a block, in the day view of the day it starts. */
 export const itemUrl = (item: Grid.Item) => {
   const { id, start } = item.kind === "event" ? item.event : item.block
-  return `${window.location.origin}${search("/calendar", { view: "day", date: start.slice(0, 10), item: id })}`
+  return `${window.location.origin}${search("/", { view: "day", date: start.slice(0, 10), item: id })}`
 }

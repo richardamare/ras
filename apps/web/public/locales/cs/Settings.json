@@ -64,5 +64,11 @@
     "revokeTitle": "Odebrat přístup klientovi {{name}}?",
     "revokeDescription": "Přístup ztratí okamžitě a musí se znovu přihlásit a požádat o tvůj souhlas.",
     "keep": "Ponechat"
+  },
+  "parts": {
+    "label": "Stránky nastavení",
+    "general": "Obecné",
+    "calendars": "Kalendáře",
+    "connections": "Připojení"
   }
 }

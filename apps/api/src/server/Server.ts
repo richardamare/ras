@@ -17,7 +17,7 @@ import * as Modules from "../composition/Modules.ts"
 
 /**
  * The console's build from `apps/web/dist`. Its routes match only paths no other route takes, and a browser opening a
- * console page such as `/board` gets `index.html`. `no-cache` makes the browser revalidate, so a deploy shows at once.
+ * console page such as `/tasks` gets `index.html`. `no-cache` makes the browser revalidate, so a deploy shows at once.
  */
 const webConsole = Layer.unwrap(
   Effect.gen(function* () {

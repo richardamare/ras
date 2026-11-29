@@ -64,5 +64,11 @@
     "revokeTitle": "Revoke {{name}}?",
     "revokeDescription": "It loses access at once and has to sign in and ask for your consent again.",
     "keep": "Keep it"
+  },
+  "parts": {
+    "label": "Settings pages",
+    "general": "General",
+    "calendars": "Calendars",
+    "connections": "Connections"
   }
 }

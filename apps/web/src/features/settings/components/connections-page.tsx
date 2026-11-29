@@ -99,7 +99,6 @@ export function ConnectionsPage() {
 
   return (
     <div className="grid max-w-4xl gap-4">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
       <SettingsSection.Section title={t("connections.title")} description={t("connections.description")}>
         {connections.isPending && <Skeleton.Skeleton className="h-24" />}
         {(connections.data ?? []).map((connection) => (
