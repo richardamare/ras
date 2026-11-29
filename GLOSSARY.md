@@ -16,6 +16,10 @@ _Avoid_: Calendar, workspace
 A stretch of time worked or planned on one task, kept as an event in its space's calendar.
 _Avoid_: Worklog, time entry
 
+**Remaining time**:
+A task's estimate minus the time spent and the time already planned in its work blocks: the time still to find in the calendar. A task without an estimate has none.
+_Avoid_: Time left, unplanned time
+
 **Replica**:
 The copy of the database Litestream keeps in a Cloud Storage bucket, which every start restores from and every write reaches.
 _Avoid_: Backup (a backup is a full copy taken at one moment)

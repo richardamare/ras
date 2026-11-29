@@ -14,7 +14,9 @@
     "estimate": "Odhad",
     "project": "Projekt",
     "title": "Úkol",
-    "next": "Další blok"
+    "time": "Čas",
+    "calendar": "V kalendáři",
+    "space": "Prostor"
   },
   "status": {
     "inbox": "Inbox",
@@ -40,7 +42,15 @@
     "search": "Hledat úkoly",
     "open": "Otevřené",
     "all": "Všechny",
-    "noMatch": "Žádný úkol neodpovídá."
+    "noMatch": "Žádný úkol neodpovídá.",
+    "show": "Zobrazit",
+    "groupBy": "Seskupit podle",
+    "grouping": {
+      "project": "Projekt",
+      "status": "Stav",
+      "deadline": "Termín"
+    },
+    "remaining": "{{time}} k naplánování"
   },
   "day": {
     "today": "Dnes",
@@ -129,5 +139,42 @@
   "running": {
     "label": "Běžící blok práce",
     "none": "Nic neběží"
+  },
+  "deadline": {
+    "overdue": "Po termínu",
+    "today": "Dnes",
+    "week": "Tento týden",
+    "later": "Později",
+    "none": "Bez termínu"
+  },
+  "time": {
+    "spent": "{{spent}} stráveno",
+    "ofEstimate": "{{spent}} z {{estimate}}",
+    "bar": "{{spent}} stráveno, {{planned}} naplánováno, {{left}} k naplánování"
+  },
+  "next": {
+    "running": "Běží od {{time}}",
+    "draft": "návrh",
+    "needs": "Potřebuje {{time}}",
+    "covered": "Plně naplánováno",
+    "noEstimate": "Bez odhadu"
+  },
+  "projectStatus": {
+    "active": "Aktivní",
+    "paused": "Pozastavený",
+    "done": "Hotový"
+  },
+  "project": {
+    "menu": "Upravit projekt {{name}}",
+    "rename": "Přejmenovat",
+    "name": "Název projektu",
+    "describe": "Upravit popis",
+    "description": "Popis",
+    "descriptionTitle": "Popis projektu {{name}}",
+    "descriptionHint": "Pár řádků o tom, k čemu projekt je."
+  },
+  "panel": {
+    "label": "Úkol",
+    "close": "Zavřít úkol"
   }
 }

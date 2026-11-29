@@ -48,12 +48,14 @@ function Slot<Data>({ useStore, component: Component }: SlotProps<Data>) {
 
 /**
  * Every dialog of the console, mounted once. Open one through its store, such as `useNewTaskDialog().open({})`; the
- * task dialog opens from the address instead, so a link reaches it.
+ * task dialog opens from the address instead, so a link reaches it, on every page but Tasks, which shows the task
+ * beside its list.
  */
 export function ModalProvider() {
+  const pathname = ReactRouter.useRouterState({ select: (state) => state.location.pathname })
   return (
     <>
-      <TaskDialog.TaskDialog />
+      {pathname !== "/tasks" && <TaskDialog.TaskDialog />}
       <Slot useStore={UseNewTaskDialog.useNewTaskDialog} component={NewTaskDialog.NewTaskDialog} />
       <Slot useStore={UseEventDialog.useEventDialog} component={EventDialog.EventDialog} />
       <Slot useStore={UseBlockMoveDialog.useBlockMoveDialog} component={BlockMoveDialog.BlockMoveDialog} />
