@@ -40,10 +40,6 @@ _Avoid_: Time report, worklog
 The column beside the calendar's grid. Its tabs Plan, Inbox and Review list what waits on the owner, and a selected event or work block opens there in their place.
 _Avoid_: Drawer, sidebar, planner
 
-**Remaining time**:
-A task's estimate minus the time spent on it and the time its work blocks already plan. A task without an estimate has none.
-_Avoid_: Time left to plan, unplanned time
-
 **Loose end**:
 Something the owner still has to tie up, listed in the report: an invitation never answered, a draft never confirmed, an open task past its deadline, or an open task whose finished work blocks took longer than its estimate.
 _Avoid_: Issue, warning, todo
