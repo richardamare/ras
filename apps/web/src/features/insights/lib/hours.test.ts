@@ -19,3 +19,17 @@ Vitest.describe("insights hours", () => {
     Vitest.expect(Hours.decimal(487, "en")).toBe("8.12 h")
   })
 })
+
+Vitest.describe("a timesheet cell", () => {
+  Vitest.it("shows minutes as h:mm or as bare decimal hours in the reader's language", () => {
+    Vitest.expect(Hours.cell(90, "clock", "en")).toBe("1:30")
+    Vitest.expect(Hours.cell(90, "decimal", "en")).toBe("1.50")
+    Vitest.expect(Hours.cell(90, "decimal", "cs")).toBe("1,50")
+    Vitest.expect(Hours.cell(100_000, "decimal", "en")).toBe("1666.67")
+  })
+
+  Vitest.it("leaves a cell with no time empty", () => {
+    Vitest.expect(Hours.cell(0, "clock", "en")).toBe("")
+    Vitest.expect(Hours.cell(0, "decimal", "en")).toBe("")
+  })
+})

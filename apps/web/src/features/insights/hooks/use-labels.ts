@@ -22,7 +22,7 @@ export const useLabels = () => {
       if (kind === "month") return day(first, { month: "long", year: "numeric" })
       return t("quarterLabel", { quarter: (Number(first.slice(5, 7)) + 2) / 3, year: first.slice(0, 4) })
     },
-    part: (kind: Period.Kind, part: Insights["parts"][number]) =>
+    part: (kind: Period.Kind, part: { readonly first: string; readonly last: string }) =>
       kind === "quarter" ? day(part.first, { month: "long" }) : range(part.first, part.last),
     when: (event: ShownEvent) =>
       `${day(event.start.slice(0, 10), { weekday: "short", day: "numeric", month: "numeric" })} ${event.start.slice(11, 16)}–${event.end.slice(11, 16)}`

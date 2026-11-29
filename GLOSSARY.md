@@ -25,8 +25,12 @@ The copy of the database Litestream keeps in a Cloud Storage bucket, which every
 _Avoid_: Backup (a backup is a full copy taken at one moment)
 
 **Insights**:
-The statistics of the time the events of the calendars the owner picks take per week, month and calendar quarter: the time already taken, and beside it the time still planned.
-_Avoid_: Calendar insights, calendar stats, report, dashboard
+The statistics of the time the events of the calendars the owner picks take per week, month and calendar quarter: the time already taken, and beside it the time still planned. The owner reads them as the report or as the timesheet.
+_Avoid_: Calendar insights, calendar stats, dashboard
+
+**Report**:
+Insights read as figures: the time taken and still planned beside the previous period's, a chart of the period's days, weeks or months stacked by calendar, the breakdowns, and the loose ends.
+_Avoid_: Dashboard, summary, overview
 
 **Timesheet**:
 Insights read as a table: the time each project, task and meeting took in a period, against the period's days, weeks or months, with totals both ways.
@@ -36,9 +40,9 @@ _Avoid_: Time report, worklog
 The column beside the calendar's grid. Its tabs Plan, Inbox and Review list what waits on the owner, and a selected event or work block opens there in their place.
 _Avoid_: Drawer, sidebar, planner
 
-**Remaining time**:
-A task's estimate minus the time spent on it and the time its work blocks already plan. A task without an estimate has none.
-_Avoid_: Time left to plan, unplanned time
+**Loose end**:
+Something the owner still has to tie up, listed in the report: an invitation never answered, a draft never confirmed, an open task past its deadline, or an open task whose finished work blocks took longer than its estimate.
+_Avoid_: Issue, warning, todo
 
 **Rail**:
 The narrow column of icons down the web app's left edge that opens its four pages, Calendar, Tasks, Insights and Settings, with the account and the theme at its foot.

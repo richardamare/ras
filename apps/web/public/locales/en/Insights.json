@@ -23,8 +23,6 @@
   "noneChosen": "No calendar is ticked. Tick the calendars whose time you want to see.",
   "taken": "Taken",
   "planned": "Still planned",
-  "weekBefore": "Week before",
-  "thisWeek": "This week",
   "parts": {
     "week": "Days",
     "month": "Weeks",
@@ -37,12 +35,51 @@
   "untitled": "(no title)",
   "perCalendar": "Per calendar",
   "nothing": "Nothing in this period.",
-  "unanswered": {
-    "title": "Invitations you never answered",
-    "hint": "They count as taken time. Answer them on the calendar page."
+  "view": {
+    "label": "View",
+    "report": "Report",
+    "timesheet": "Timesheet"
   },
-  "unconfirmed": {
-    "title": "Unconfirmed drafts",
-    "hint": "Past drafts count in no total. Confirm or discard them on the calendar page."
+  "chart": {
+    "title": {
+      "week": "By day",
+      "month": "By week",
+      "quarter": "By month"
+    },
+    "legend": "Calendars",
+    "stillPlanned": "Still planned",
+    "taken": "{{calendar}}: {{time}} taken",
+    "planned": "{{calendar}}: {{time}} still planned"
+  },
+  "looseEnds": {
+    "title": "Loose ends",
+    "unanswered": {
+      "title": "Invitations you never answered",
+      "hint": "They count as taken time. Answer them on the calendar."
+    },
+    "drafts": {
+      "title": "Drafts not confirmed",
+      "hint": "Past drafts count in no total. Confirm or discard them on the calendar."
+    },
+    "overdue": {
+      "title": "Tasks past their deadline",
+      "deadline": "due {{date}}"
+    },
+    "overEstimate": {
+      "title": "Tasks over their estimate",
+      "spent": "{{spent}} of {{estimate}}"
+    }
+  },
+  "timesheet": {
+    "hint": "Faded time is still planned. Copying takes the time taken.",
+    "total": "Total",
+    "meetings": "Meetings",
+    "format": {
+      "label": "Hours as",
+      "clock": "h:mm",
+      "decimal": "Decimal"
+    },
+    "copy": "Copy for a spreadsheet",
+    "copied": "Copied"
   }
 }
