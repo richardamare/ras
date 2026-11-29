@@ -14,13 +14,10 @@ import { Route as ShellIndexRouteImport } from './routes/_shell/index'
 import { Route as ShellBoardRouteImport } from './routes/_shell/board'
 import { Route as ShellCalendarRouteImport } from './routes/_shell/calendar'
 import { Route as ShellInsightsRouteImport } from './routes/_shell/insights'
-import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
 import { Route as ShellTasksRouteImport } from './routes/_shell/tasks'
 import { Route as ShellProjectsIndexRouteImport } from './routes/_shell/projects/index'
 import { Route as ShellProjectsIdRouteImport } from './routes/_shell/projects/$id'
-import { Route as ShellSettingsIndexRouteImport } from './routes/_shell/settings/index'
-import { Route as ShellSettingsCalendarsRouteImport } from './routes/_shell/settings/calendars'
-import { Route as ShellSettingsConnectionsRouteImport } from './routes/_shell/settings/connections'
+import { Route as ShellSettingsChar123CategoryChar125RouteImport } from './routes/_shell/settings/{-$category}'
 
 const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
@@ -46,11 +43,6 @@ const ShellInsightsRoute = ShellInsightsRouteImport.update({
   path: '/insights',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellSettingsRoute = ShellSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellTasksRoute = ShellTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
@@ -66,21 +58,11 @@ const ShellProjectsIdRoute = ShellProjectsIdRouteImport.update({
   path: '/projects/$id',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellSettingsIndexRoute = ShellSettingsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => ShellSettingsRoute,
-} as any)
-const ShellSettingsCalendarsRoute = ShellSettingsCalendarsRouteImport.update({
-  id: '/calendars',
-  path: '/calendars',
-  getParentRoute: () => ShellSettingsRoute,
-} as any)
-const ShellSettingsConnectionsRoute =
-  ShellSettingsConnectionsRouteImport.update({
-    id: '/connections',
-    path: '/connections',
-    getParentRoute: () => ShellSettingsRoute,
+const ShellSettingsChar123CategoryChar125Route =
+  ShellSettingsChar123CategoryChar125RouteImport.update({
+    id: '/settings/{-$category}',
+    path: '/settings/{-$category}',
+    getParentRoute: () => ShellRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -88,13 +70,10 @@ export interface FileRoutesByFullPath {
   '/board': typeof ShellBoardRoute
   '/calendar': typeof ShellCalendarRoute
   '/insights': typeof ShellInsightsRoute
-  '/settings': typeof ShellSettingsRouteWithChildren
   '/tasks': typeof ShellTasksRoute
   '/projects/$id': typeof ShellProjectsIdRoute
-  '/settings/calendars': typeof ShellSettingsCalendarsRoute
-  '/settings/connections': typeof ShellSettingsConnectionsRoute
+  '/settings/{-$category}': typeof ShellSettingsChar123CategoryChar125Route
   '/projects/': typeof ShellProjectsIndexRoute
-  '/settings/': typeof ShellSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/board': typeof ShellBoardRoute
@@ -103,10 +82,8 @@ export interface FileRoutesByTo {
   '/tasks': typeof ShellTasksRoute
   '/': typeof ShellIndexRoute
   '/projects/$id': typeof ShellProjectsIdRoute
-  '/settings/calendars': typeof ShellSettingsCalendarsRoute
-  '/settings/connections': typeof ShellSettingsConnectionsRoute
+  '/settings/{-$category}': typeof ShellSettingsChar123CategoryChar125Route
   '/projects': typeof ShellProjectsIndexRoute
-  '/settings': typeof ShellSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -114,14 +91,11 @@ export interface FileRoutesById {
   '/_shell/board': typeof ShellBoardRoute
   '/_shell/calendar': typeof ShellCalendarRoute
   '/_shell/insights': typeof ShellInsightsRoute
-  '/_shell/settings': typeof ShellSettingsRouteWithChildren
   '/_shell/tasks': typeof ShellTasksRoute
   '/_shell/': typeof ShellIndexRoute
   '/_shell/projects/$id': typeof ShellProjectsIdRoute
-  '/_shell/settings/calendars': typeof ShellSettingsCalendarsRoute
-  '/_shell/settings/connections': typeof ShellSettingsConnectionsRoute
+  '/_shell/settings/{-$category}': typeof ShellSettingsChar123CategoryChar125Route
   '/_shell/projects/': typeof ShellProjectsIndexRoute
-  '/_shell/settings/': typeof ShellSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -130,13 +104,10 @@ export interface FileRouteTypes {
     | '/board'
     | '/calendar'
     | '/insights'
-    | '/settings'
     | '/tasks'
     | '/projects/$id'
-    | '/settings/calendars'
-    | '/settings/connections'
+    | '/settings/{-$category}'
     | '/projects/'
-    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/board'
@@ -145,24 +116,19 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/'
     | '/projects/$id'
-    | '/settings/calendars'
-    | '/settings/connections'
+    | '/settings/{-$category}'
     | '/projects'
-    | '/settings'
   id:
     | '__root__'
     | '/_shell'
     | '/_shell/board'
     | '/_shell/calendar'
     | '/_shell/insights'
-    | '/_shell/settings'
     | '/_shell/tasks'
     | '/_shell/'
     | '/_shell/projects/$id'
-    | '/_shell/settings/calendars'
-    | '/_shell/settings/connections'
+    | '/_shell/settings/{-$category}'
     | '/_shell/projects/'
-    | '/_shell/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -206,13 +172,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellInsightsRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/settings': {
-      id: '/_shell/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof ShellSettingsRouteImport
-      parentRoute: typeof ShellRoute
-    }
     '/_shell/tasks': {
       id: '/_shell/tasks'
       path: '/tasks'
@@ -234,54 +193,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellProjectsIdRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/settings/': {
-      id: '/_shell/settings/'
-      path: '/'
-      fullPath: '/settings/'
-      preLoaderRoute: typeof ShellSettingsIndexRouteImport
-      parentRoute: typeof ShellSettingsRoute
-    }
-    '/_shell/settings/calendars': {
-      id: '/_shell/settings/calendars'
-      path: '/calendars'
-      fullPath: '/settings/calendars'
-      preLoaderRoute: typeof ShellSettingsCalendarsRouteImport
-      parentRoute: typeof ShellSettingsRoute
-    }
-    '/_shell/settings/connections': {
-      id: '/_shell/settings/connections'
-      path: '/connections'
-      fullPath: '/settings/connections'
-      preLoaderRoute: typeof ShellSettingsConnectionsRouteImport
-      parentRoute: typeof ShellSettingsRoute
+    '/_shell/settings/{-$category}': {
+      id: '/_shell/settings/{-$category}'
+      path: '/settings/{-$category}'
+      fullPath: '/settings/{-$category}'
+      preLoaderRoute: typeof ShellSettingsChar123CategoryChar125RouteImport
+      parentRoute: typeof ShellRoute
     }
   }
 }
-
-interface ShellSettingsRouteChildren {
-  ShellSettingsCalendarsRoute: typeof ShellSettingsCalendarsRoute
-  ShellSettingsConnectionsRoute: typeof ShellSettingsConnectionsRoute
-  ShellSettingsIndexRoute: typeof ShellSettingsIndexRoute
-}
-
-const ShellSettingsRouteChildren: ShellSettingsRouteChildren = {
-  ShellSettingsCalendarsRoute: ShellSettingsCalendarsRoute,
-  ShellSettingsConnectionsRoute: ShellSettingsConnectionsRoute,
-  ShellSettingsIndexRoute: ShellSettingsIndexRoute,
-}
-
-const ShellSettingsRouteWithChildren = ShellSettingsRoute._addFileChildren(
-  ShellSettingsRouteChildren,
-)
 
 interface ShellRouteChildren {
   ShellBoardRoute: typeof ShellBoardRoute
   ShellCalendarRoute: typeof ShellCalendarRoute
   ShellInsightsRoute: typeof ShellInsightsRoute
-  ShellSettingsRoute: typeof ShellSettingsRouteWithChildren
   ShellTasksRoute: typeof ShellTasksRoute
   ShellIndexRoute: typeof ShellIndexRoute
   ShellProjectsIdRoute: typeof ShellProjectsIdRoute
+  ShellSettingsChar123CategoryChar125Route: typeof ShellSettingsChar123CategoryChar125Route
   ShellProjectsIndexRoute: typeof ShellProjectsIndexRoute
 }
 
@@ -289,10 +218,11 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellBoardRoute: ShellBoardRoute,
   ShellCalendarRoute: ShellCalendarRoute,
   ShellInsightsRoute: ShellInsightsRoute,
-  ShellSettingsRoute: ShellSettingsRouteWithChildren,
   ShellTasksRoute: ShellTasksRoute,
   ShellIndexRoute: ShellIndexRoute,
   ShellProjectsIdRoute: ShellProjectsIdRoute,
+  ShellSettingsChar123CategoryChar125Route:
+    ShellSettingsChar123CategoryChar125Route,
   ShellProjectsIndexRoute: ShellProjectsIndexRoute,
 }
 

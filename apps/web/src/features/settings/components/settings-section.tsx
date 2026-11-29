@@ -1,31 +1,18 @@
 import type * as React from "react"
 
-import * as Card from "@/components/ui/card"
+import * as Utils from "@/lib/utils"
 
-export function Section({
-  title,
-  description,
-  children
-}: {
-  title: string
-  description: string
-  children: React.ReactNode
-}) {
+/** The rows of one category, one under another in a card. */
+export function List({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Card.Card>
-      <Card.CardHeader>
-        <Card.CardTitle>{title}</Card.CardTitle>
-        <Card.CardDescription>{description}</Card.CardDescription>
-      </Card.CardHeader>
-      <Card.CardContent className="grid gap-3">{children}</Card.CardContent>
-    </Card.Card>
+    <ul aria-label={label} className="divide-y rounded-xl border bg-card px-4 empty:hidden">
+      {children}
+    </ul>
   )
 }
 
 export function Row({ children, muted = false }: { children: React.ReactNode; muted?: boolean }) {
   return (
-    <div className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2 ${muted ? "opacity-60" : ""}`}>
-      {children}
-    </div>
+    <li className={Utils.cn("flex flex-wrap items-center gap-3 py-2 text-sm", muted && "opacity-60")}>{children}</li>
   )
 }

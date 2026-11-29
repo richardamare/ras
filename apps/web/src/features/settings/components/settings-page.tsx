@@ -1,269 +1,160 @@
-import * as React from "react"
+import type * as React from "react"
 import * as ReactQuery from "@tanstack/react-query"
+import * as ReactRouter from "@tanstack/react-router"
 import * as LucideReact from "lucide-react"
 import * as ReactI18next from "react-i18next"
 
-import * as Badge from "@/components/ui/badge"
-import * as UseConfirmDialog from "@/hooks/use-confirm-dialog"
-import * as Button from "@/components/ui/button"
-import * as Input from "@/components/ui/input"
-import * as Select from "@/components/ui/select"
-import * as Skeleton from "@/components/ui/skeleton"
+import * as UseHiddenCalendars from "@/features/calendar/hooks/use-hidden-calendars"
+import * as AgentsPane from "@/features/settings/components/agents-pane"
+import * as CalendarsPane from "@/features/settings/components/calendars-pane"
+import * as ClientsPane from "@/features/settings/components/clients-pane"
+import * as ConnectionsPane from "@/features/settings/components/connections-pane"
 import * as SettingsSection from "@/features/settings/components/settings-section"
-import * as UseSettle from "@/features/settings/hooks/use-settle"
+import * as SpacesPane from "@/features/settings/components/spaces-pane"
+import * as WeekPreview from "@/features/settings/components/week-preview"
+import * as UseCategoryStates from "@/features/settings/hooks/use-category-states"
+import * as Categories from "@/features/settings/lib/categories"
+import * as Connections from "@/features/settings/lib/connections"
 import * as Queries from "@/lib/api/generated/@tanstack/react-query.gen"
-import type * as Api from "@/lib/api/generated/types.gen"
+import * as Utils from "@/lib/utils"
 
-const noCalendar = "none"
-
-function SpaceRow({ space, calendars }: { space: Api.SpaceEncoded; calendars: ReadonlyArray<Api.CalendarEncoded> }) {
-  const { t } = ReactI18next.useTranslation("Settings")
-  const settle = UseSettle.useSettle()
-  const change = ReactQuery.useMutation({ ...Queries.workChangeSpaceMutation(), ...settle })
-  const archive = ReactQuery.useMutation({ ...Queries.workArchiveSpaceMutation(), ...settle })
-  const [name, setName] = React.useState(space.name)
-  const writable = calendars.filter((calendar) => calendar.writable && calendar.enabled)
-
-  return (
-    <SettingsSection.Row muted={space.archived}>
-      <input
-        type="color"
-        aria-label={t("spaces.color")}
-        value={space.color}
-        disabled={space.archived}
-        onChange={(event) => change.mutate({ path: { id: space.id }, body: { color: event.target.value } })}
-        className="size-7 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
-      />
-      <Input.Input
-        aria-label={t("spaces.name")}
-        value={name}
-        disabled={space.archived}
-        onChange={(event) => setName(event.target.value)}
-        onBlur={() => {
-          if (name.trim() !== "" && name !== space.name)
-            change.mutate({ path: { id: space.id }, body: { name: name.trim() } })
-        }}
-        className="h-8 max-w-56"
-      />
-      <Select.Select
-        value={space.calendar === null ? noCalendar : String(space.calendar)}
-        disabled={space.archived}
-        onValueChange={(value) =>
-          change.mutate({ path: { id: space.id }, body: { calendar: value === noCalendar ? null : Number(value) } })
-        }
-      >
-        <Select.SelectTrigger aria-label={t("spaces.calendar")} className="h-8 min-w-48">
-          <Select.SelectValue />
-        </Select.SelectTrigger>
-        <Select.SelectContent>
-          <Select.SelectItem value={noCalendar}>{t("spaces.noCalendar")}</Select.SelectItem>
-          {writable.map((calendar) => (
-            <Select.SelectItem key={calendar.id} value={String(calendar.id)}>
-              {calendar.name}
-            </Select.SelectItem>
-          ))}
-        </Select.SelectContent>
-      </Select.Select>
-      <span className="ms-auto flex items-center gap-2">
-        {space.default ? (
-          <Badge.Badge variant="secondary">{t("spaces.default")}</Badge.Badge>
-        ) : space.archived ? (
-          <Badge.Badge variant="outline">{t("spaces.archived")}</Badge.Badge>
-        ) : (
-          <>
-            <Button.Button
-              size="sm"
-              variant="ghost"
-              onClick={() => change.mutate({ path: { id: space.id }, body: { default: true } })}
-            >
-              {t("spaces.makeDefault")}
-            </Button.Button>
-            <Button.Button size="sm" variant="ghost" onClick={() => archive.mutate({ path: { id: space.id } })}>
-              <LucideReact.ArchiveIcon />
-              {t("spaces.archive")}
-            </Button.Button>
-          </>
-        )}
-      </span>
-    </SettingsSection.Row>
-  )
+const icons: Record<Categories.Category, LucideReact.LucideIcon> = {
+  overview: LucideReact.LayoutGridIcon,
+  calendars: LucideReact.CalendarDaysIcon,
+  spaces: LucideReact.LayersIcon,
+  connections: LucideReact.CableIcon,
+  agents: LucideReact.BotIcon,
+  clients: LucideReact.PlugIcon
 }
 
-function Spaces() {
-  const { t } = ReactI18next.useTranslation("Settings")
-  const settle = UseSettle.useSettle()
-  const spaces = ReactQuery.useQuery(Queries.workSpacesOptions())
-  const calendars = ReactQuery.useQuery(Queries.calendarCalendarsOptions())
-  const add = ReactQuery.useMutation({ ...Queries.workAddSpaceMutation(), ...settle })
-  const [name, setName] = React.useState("")
-  const [color, setColor] = React.useState("#4f6bed")
-
+function CategoryLink({
+  category,
+  className,
+  children
+}: {
+  category: Categories.Category
+  className: string
+  children: React.ReactNode
+}) {
   return (
-    <SettingsSection.Section title={t("spaces.title")} description={t("spaces.description")}>
-      {spaces.isPending && <Skeleton.Skeleton className="h-24" />}
-      {(spaces.data ?? []).map((space) => (
-        <SpaceRow key={space.id} space={space} calendars={calendars.data ?? []} />
-      ))}
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          add.mutate({ body: { name: name.trim(), color } }, { onSuccess: () => setName("") })
-        }}
-      >
-        <input
-          type="color"
-          aria-label={t("spaces.color")}
-          value={color}
-          onChange={(event) => setColor(event.target.value)}
-          className="size-8 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
-        />
-        <Input.Input
-          placeholder={t("spaces.newName")}
-          aria-label={t("spaces.newName")}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className="max-w-56"
-        />
-        <Button.Button type="submit" variant="outline" disabled={name.trim() === "" || add.isPending}>
-          <LucideReact.PlusIcon />
-          {t("spaces.add")}
-        </Button.Button>
-      </form>
-    </SettingsSection.Section>
-  )
-}
-
-function Agents() {
-  const { t } = ReactI18next.useTranslation("Settings")
-  const settle = UseSettle.useSettle()
-  const agents = ReactQuery.useQuery(Queries.globalAgentsOptions())
-  const add = ReactQuery.useMutation({ ...Queries.globalAddAgentMutation(), ...settle })
-  const archive = ReactQuery.useMutation({ ...Queries.globalArchiveAgentMutation(), ...settle })
-  const [slug, setSlug] = React.useState("")
-  const [name, setName] = React.useState("")
-
-  return (
-    <SettingsSection.Section title={t("agents.title")} description={t("agents.description")}>
-      {(agents.data ?? []).length === 0 && !agents.isPending && (
-        <p className="text-sm text-muted-foreground">{t("agents.none")}</p>
+    <ReactRouter.Link
+      to="/settings/{-$category}"
+      params={{ category: Categories.toSegment(category) }}
+      className={Utils.cn(
+        "outline-none focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:bg-accent",
+        className
       )}
-      {(agents.data ?? []).map((agent) => (
-        <SettingsSection.Row key={agent.slug} muted={agent.archived}>
-          <LucideReact.BotIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span className="font-medium">{agent.name}</span>
-          <code className="text-xs text-muted-foreground">{agent.slug}</code>
-          {agent.archived ? (
-            <Badge.Badge variant="outline" className="ms-auto">
-              {t("agents.archived")}
-            </Badge.Badge>
-          ) : (
-            <Button.Button
-              size="sm"
-              variant="ghost"
-              className="ms-auto"
-              onClick={() => archive.mutate({ path: { slug: agent.slug } })}
-            >
-              <LucideReact.ArchiveIcon />
-              {t("agents.archive")}
-            </Button.Button>
-          )}
-        </SettingsSection.Row>
-      ))}
-      <form
-        className="flex flex-wrap items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          add.mutate(
-            { body: { slug: slug.trim(), name: name.trim() } },
-            {
-              onSuccess: () => {
-                setSlug("")
-                setName("")
-              }
-            }
-          )
-        }}
-      >
-        <Input.Input
-          placeholder={t("agents.slug")}
-          aria-label={t("agents.slug")}
-          value={slug}
-          onChange={(event) => setSlug(event.target.value.toLowerCase())}
-          className="max-w-40"
-        />
-        <Input.Input
-          placeholder={t("agents.name")}
-          aria-label={t("agents.name")}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className="max-w-56"
-        />
-        <Button.Button
-          type="submit"
-          variant="outline"
-          disabled={slug.trim() === "" || name.trim() === "" || add.isPending}
-        >
-          <LucideReact.PlusIcon />
-          {t("agents.add")}
-        </Button.Button>
-      </form>
-    </SettingsSection.Section>
+      activeOptions={{ exact: true }}
+      activeProps={{ "aria-current": "page" }}
+    >
+      {children}
+    </ReactRouter.Link>
   )
 }
 
-function Clients() {
+function Overview({ states }: { states: UseCategoryStates.CategoryStates }) {
   const { t } = ReactI18next.useTranslation("Settings")
-  const settle = UseSettle.useSettle()
-  const clients = ReactQuery.useQuery(Queries.globalClientsOptions())
-  const confirmDialog = UseConfirmDialog.useConfirmDialog()
-  const revoke = ReactQuery.useMutation({
-    ...Queries.globalRevokeClientMutation(),
-    ...settle
-  })
+  const connections = ReactQuery.useQuery(Queries.globalConnectionsOptions())
+  const failing = Connections.failing(connections.data ?? [])
 
   return (
-    <SettingsSection.Section title={t("clients.title")} description={t("clients.description")}>
-      {(clients.data ?? []).length === 0 && !clients.isPending && (
-        <p className="text-sm text-muted-foreground">{t("clients.none")}</p>
+    <>
+      {failing.length > 0 && (
+        <div className="rounded-xl border border-destructive/40 bg-destructive/5">
+          <SettingsSection.List label={t("overview.failing")}>
+            {failing.map((connection) => (
+              <ConnectionsPane.ConnectionRow key={connection.kind} connection={connection} />
+            ))}
+          </SettingsSection.List>
+        </div>
       )}
-      {(clients.data ?? []).map((client) => (
-        <SettingsSection.Row key={client.id}>
-          <LucideReact.PlugIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-          <span className="font-medium">{client.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {t("clients.connected", { at: client.connected.replace("T", " ") })}
-            {client.used !== null && ` · ${t("clients.used", { at: client.used.replace("T", " ") })}`}
-          </span>
-          <Button.Button
-            size="sm"
-            variant="ghost"
-            className="ms-auto text-destructive"
-            onClick={() =>
-              confirmDialog.open({
-                title: t("clients.revokeTitle", { name: client.name }),
-                description: t("clients.revokeDescription"),
-                confirmLabel: t("clients.revoke"),
-                cancelLabel: t("clients.keep"),
-                destructive: true,
-                onConfirm: () => revoke.mutate({ path: { id: client.id } })
-              })
-            }
-          >
-            {t("clients.revoke")}
-          </Button.Button>
-        </SettingsSection.Row>
-      ))}
-    </SettingsSection.Section>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {Categories.categories
+          .filter((category) => category !== "overview")
+          .map((category) => {
+            const Icon = icons[category]
+            return (
+              <CategoryLink
+                key={category}
+                category={category}
+                className="grid gap-1 rounded-xl border bg-card p-4 hover:border-primary/40"
+              >
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                  {t(`${category}.title`)}
+                </span>
+                <span
+                  className={Utils.cn("text-sm", states[category].alarm ? "text-destructive" : "text-muted-foreground")}
+                >
+                  {states[category].summary}
+                </span>
+              </CategoryLink>
+            )
+          })}
+      </div>
+    </>
   )
 }
 
+/**
+ * Settings in panes: the categories with a one-line state each, the open one beside them, and beside Calendars and
+ * Spaces this week as they draw it.
+ */
 export function SettingsPage() {
+  const { t } = ReactI18next.useTranslation("Settings")
+  const { category: segment } = ReactRouter.useParams({ from: "/_shell/settings/{-$category}" })
+  const open = Categories.fromSegment(segment)
+  const { hidden, toggle } = UseHiddenCalendars.useHiddenCalendars()
+  const states = UseCategoryStates.useCategoryStates(hidden)
+  const withWeek = Categories.drawsTheWeek(open)
+
   return (
-    <div className="grid max-w-4xl gap-4">
-      <Spaces />
-      <Agents />
-      <Clients />
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+      <div className="flex min-h-[32rem] flex-1 overflow-hidden rounded-xl border bg-background">
+        <nav aria-label={t("categories")} className="flex w-64 shrink-0 flex-col gap-0.5 overflow-y-auto border-e p-2">
+          {Categories.categories.map((category) => {
+            const Icon = icons[category]
+            return (
+              <CategoryLink
+                key={category}
+                category={category}
+                className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-accent/60"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-card">
+                  <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                </span>
+                <span className="grid min-w-0">
+                  <span className="text-sm font-medium">{t(`${category}.title`)}</span>
+                  <span
+                    className={Utils.cn(
+                      "text-xs",
+                      states[category].alarm ? "text-destructive" : "text-muted-foreground"
+                    )}
+                  >
+                    {states[category].summary}
+                  </span>
+                </span>
+              </CategoryLink>
+            )
+          })}
+        </nav>
+        <div className={Utils.cn("overflow-y-auto", withWeek ? "w-[34rem] shrink-0 border-e" : "min-w-0 flex-1")}>
+          <div className="grid max-w-3xl gap-4 p-6">
+            <div className="grid gap-1">
+              <h2 className="text-xl font-semibold">{t(`${open}.title`)}</h2>
+              <p className="text-sm text-muted-foreground">{t(`${open}.description`)}</p>
+            </div>
+            {open === "overview" && <Overview states={states} />}
+            {open === "calendars" && <CalendarsPane.CalendarsPane hidden={hidden} onToggle={toggle} />}
+            {open === "spaces" && <SpacesPane.SpacesPane />}
+            {open === "connections" && <ConnectionsPane.ConnectionsPane />}
+            {open === "agents" && <AgentsPane.AgentsPane />}
+            {open === "clients" && <ClientsPane.ClientsPane />}
+          </div>
+        </div>
+        {withWeek && <WeekPreview.WeekPreview hidden={hidden} />}
+      </div>
     </div>
   )
 }

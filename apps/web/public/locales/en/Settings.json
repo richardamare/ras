@@ -1,12 +1,19 @@
 {
   "title": "Settings",
+  "categories": "Settings categories",
   "failed": "The change was not saved.",
+  "overview": {
+    "title": "Overview",
+    "description": "What needs you first, then the state of everything else.",
+    "failing": "Failing connections"
+  },
   "spaces": {
     "title": "Spaces",
     "description": "Where a part of your work belongs, and the calendar its work blocks go to.",
     "color": "Colour",
     "name": "Name",
     "calendar": "Calendar for work blocks",
+    "blocksGoTo": "Work blocks go to",
     "noCalendar": "No calendar",
     "default": "Default",
     "archived": "Archived",
@@ -17,12 +24,13 @@
   },
   "calendars": {
     "title": "Calendars",
-    "description": "Calendars of the Outlook and Google accounts connected to ras take events and blocks; the others are only shown. A calendar that is off is left out of free time and takes no writes; one hidden from the calendar screen stays on.",
+    "description": "Synced calendars count toward free time, and the writable ones take events and work blocks. A calendar off the calendar stays synced; this browser remembers which ones are off.",
     "writable": "Writable",
     "readonly": "Read only",
-    "enabled": "On",
-    "onScreen": "On the calendar screen",
-    "none": "No calendar is synced yet."
+    "none": "No calendar is synced yet.",
+    "onTheCalendar": "On the calendar",
+    "synced": "Synced",
+    "blocksOf": "Work blocks of {{spaces}}"
   },
   "connections": {
     "title": "Connections",
@@ -65,10 +73,20 @@
     "revokeDescription": "It loses access at once and has to sign in and ask for your consent again.",
     "keep": "Keep it"
   },
-  "parts": {
-    "label": "Settings pages",
-    "general": "General",
-    "calendars": "Calendars",
-    "connections": "Connections"
+  "week": {
+    "label": "This week as these settings draw it"
+  },
+  "summary": {
+    "needsYou_one": "{{count}} thing needs you",
+    "needsYou_other": "{{count}} things need you",
+    "allGood": "All good",
+    "calendars": "{{synced}} synced · {{hidden}} off the calendar",
+    "spaces_one": "{{count}} space · default {{name}}",
+    "spaces_other": "{{count}} spaces · default {{name}}",
+    "noDefault": "none",
+    "failing": "{{count}} failing",
+    "connected": "{{connected}} of {{count}} connected",
+    "agents": "{{count}} active",
+    "clients": "{{count}} connected"
   }
 }

@@ -10,10 +10,10 @@ import * as UserMenu from "@/features/shell/components/user-menu"
 import * as Utils from "@/lib/utils"
 
 const pages = [
-  { to: "/", key: "calendar", icon: LucideReact.CalendarDaysIcon },
-  { to: "/tasks", key: "tasks", icon: LucideReact.ListTodoIcon },
-  { to: "/insights", key: "insights", icon: LucideReact.ChartColumnIcon },
-  { to: "/settings", key: "settings", icon: LucideReact.SettingsIcon }
+  { to: "/", path: "/", key: "calendar", icon: LucideReact.CalendarDaysIcon },
+  { to: "/tasks", path: "/tasks", key: "tasks", icon: LucideReact.ListTodoIcon },
+  { to: "/insights", path: "/insights", key: "insights", icon: LucideReact.ChartColumnIcon },
+  { to: "/settings/{-$category}", path: "/settings", key: "settings", icon: LucideReact.SettingsIcon }
 ] as const
 
 /** The four pages as icons down the left edge, the open one marked, with the account and the theme at its foot. */
@@ -25,7 +25,7 @@ export const Rail = () => {
     <nav aria-label={t("label")} className="flex w-14 shrink-0 flex-col items-center gap-1 border-e bg-sidebar py-3">
       <RasMark.RasMark className="mb-3 size-7 text-primary" />
       {pages.map((page) => {
-        const active = page.to === "/" ? pathname === "/" : pathname.startsWith(page.to)
+        const active = page.path === "/" ? pathname === "/" : pathname.startsWith(page.path)
         const label = t(page.key)
         return (
           <Tooltip.Tooltip key={page.to}>
