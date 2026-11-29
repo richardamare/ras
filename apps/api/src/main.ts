@@ -1,4 +1,3 @@
-import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
@@ -13,6 +12,7 @@ import * as Global from "@ras/global"
 import * as Package from "../../../package.json" with { type: "json" }
 import * as Api from "./composition/Api.ts"
 import * as Backup from "./backup/Backup.ts"
+import * as CloudLogging from "./server/CloudLogging.ts"
 import * as Server from "./server/Server.ts"
 
 const database = Flag.String("database").pipe(
@@ -144,4 +144,4 @@ const ras = Command.make("ras").pipe(
   ])
 )
 
-Command.run(ras, { version: Package.version }).pipe(Effect.provide(BunServices.layer), BunRuntime.runMain)
+Command.run(ras, { version: Package.version }).pipe(Effect.provide(BunServices.layer), CloudLogging.runMain)
