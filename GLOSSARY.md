@@ -32,6 +32,14 @@ _Avoid_: Calendar insights, calendar stats, report, dashboard
 Insights read as a table: the time each project, task and meeting took in a period, against the period's days, weeks or months, with totals both ways.
 _Avoid_: Time report, worklog
 
+**Panel**:
+The column beside the calendar's grid. Its tabs Plan, Inbox and Review list what waits on the owner, and a selected event or work block opens there in their place.
+_Avoid_: Drawer, sidebar, planner
+
+**Remaining time**:
+A task's estimate minus the time spent on it and the time its work blocks already plan. A task without an estimate has none.
+_Avoid_: Time left to plan, unplanned time
+
 **Rail**:
 The narrow column of icons down the web app's left edge that opens its four pages, Calendar, Tasks, Insights and Settings, with the account and the theme at its foot.
 _Avoid_: Sidebar, navbar

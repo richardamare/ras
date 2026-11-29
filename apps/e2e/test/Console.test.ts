@@ -34,7 +34,7 @@ describe("the console", () => {
             assert.strictEqual(yield* rail.locator("[aria-current=page]").count, 1)
           })
 
-        yield* page.getByRole("button", { name: "Today" }).waitFor()
+        yield* page.getByRole("button", { name: "Today", exact: true }).waitFor()
         assert.deepStrictEqual(
           yield* Effect.promise(() =>
             rail.raw.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")))

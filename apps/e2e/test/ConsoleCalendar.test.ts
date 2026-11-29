@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Schedule from "effect/Schedule"
 import * as Calendar from "@ras/calendar"
 import * as Time from "@ras/kernel/Time"
+import * as Browser from "../src/Browser.ts"
 import * as Suite from "../src/Suite.ts"
 
 const personal = Calendar.CalendarId.make(101)
@@ -39,6 +40,12 @@ const blocksOf = (task: string, date: Time.PragueDate) =>
     )
   )
 
+/** The panel beside the grid. */
+const panelOf = (page: Browser.Page) => page.getByRole("complementary", { name: "Plan, inbox and review" })
+
+/** A task card in the panel, by its title. */
+const cardOf = (page: Browser.Page, title: string) => panelOf(page).locator("li").filter({ hasText: title })
+
 describe("the console's calendar", () => {
   layer(Suite.layer, { excludeTestServices: true })("in Chromium", (it) => {
     it.effect("switches between the day, week and month views and steps through time", () =>
@@ -53,13 +60,13 @@ describe("the console's calendar", () => {
         yield* page.waitForURL((url) => url.searchParams.get("view") === "month")
         yield* page.getByRole("button", { name: "Next month" }).click()
         yield* page.waitForURL((url) => url.searchParams.has("date"))
-        yield* page.getByRole("button", { name: "Today" }).click()
+        yield* page.getByRole("button", { name: "Today", exact: true }).click()
 
         yield* views.getByRole("button", { name: "Day" }).click()
         yield* page.getByText("Standup").first().waitFor()
         yield* page.getByRole("button", { name: "Next day" }).click()
         yield* page.getByRole("button", { name: "Previous day" }).click()
-        yield* page.getByRole("button", { name: "Today", disabled: true }).waitFor()
+        yield* page.getByRole("button", { name: "Today", exact: true, disabled: true }).waitFor()
       })
     )
 
@@ -88,7 +95,7 @@ describe("the console's calendar", () => {
       })
     )
 
-    it.effect("wraps an event's long unbroken title and notes inside its popover", () =>
+    it.effect("wraps an event's long unbroken title and notes inside the panel", () =>
       Effect.gen(function* () {
         const date = yield* day(3)
         const gym = yield* sampleEvent("Gym", personal, date)
@@ -112,11 +119,11 @@ describe("the console's calendar", () => {
           })
         )
         yield* page.goto(`/?view=day&date=${date}&item=${gym.id}`)
-        const popover = page.locator('[data-slot="popover-content"]')
-        yield* popover.getByText("Join:", { exact: false }).waitFor()
+        const panel = panelOf(page)
+        yield* panel.getByText("Join:", { exact: false }).waitFor()
 
         const overflow = yield* Effect.promise(() =>
-          popover.raw.evaluate((content) => {
+          panel.raw.evaluate((content) => {
             const edge = content.getBoundingClientRect().right
             return Math.max(
               0,
@@ -128,7 +135,7 @@ describe("the console's calendar", () => {
       })
     )
 
-    it.effect("answers an invitation from its popover", () =>
+    it.effect("answers an invitation from its detail", () =>
       Effect.gen(function* () {
         const date = yield* day(2)
         const review = yield* sampleEvent("Quarterly review", work, date)
@@ -250,26 +257,198 @@ describe("the console's calendar", () => {
       })
     )
 
-    it.effect("plans a task by dragging it from the planner onto a day", () =>
+    it.effect("shows the week grid with the panel beside it, open on Plan", () =>
+      Effect.gen(function* () {
+        const page = yield* Suite.signedInPage
+        yield* page.goto("/")
+        yield* page.locator("[data-day-column]").first().waitFor()
+        yield* panelOf(page).getByRole("tab", { name: /^Plan/, selected: true }).waitFor()
+        yield* panelOf(page).getByText("Drag a task onto the grid to plan a work block.").waitFor()
+      })
+    )
+
+    it.effect("lists the owner's tasks that still need time under their deadlines, and leaves the rest out", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
-        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Dropped in"), space: space.id } })
+        const due = yield* client.work.addTask({
+          payload: { title: Suite.unique("Due soon"), space: space.id, deadline: yield* day(0), estimate: 60 }
+        })
+        const undated = yield* client.work.addTask({ payload: { title: Suite.unique("Undated"), space: space.id } })
+        const covered = yield* client.work.addTask({
+          payload: { title: Suite.unique("Covered"), space: space.id, estimate: 60 }
+        })
+        const date = yield* day(64)
+        yield* client.work.add({ payload: { task: covered.id, start: at(date, "09:00"), end: at(date, "10:00") } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto("/")
+
+        const panel = panelOf(page)
+        yield* panel.getByRole("region", { name: "Due this week" }).getByText(due.title).waitFor()
+        yield* panel.getByRole("region", { name: "No deadline" }).getByText(undated.title).waitFor()
+        assert.strictEqual(yield* panel.getByText(covered.title).count, 0)
+      })
+    )
+
+    it.effect("plans a task by dragging it from Plan onto a day, and its remaining time drops", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({
+          payload: { title: Suite.unique("Dropped in"), space: space.id, estimate: 120 }
+        })
         const date = yield* day(60)
         const page = yield* Suite.signedInPage
         yield* page.goto(`/?view=day&date=${date}`)
 
-        yield* page.getByRole("button", { name: "Plan tasks" }).click()
-        const planner = page.getByRole("complementary", { name: "Plan tasks" })
-        yield* planner.getByLabel("Search tasks").fill(task.title)
-        yield* planner.getByText(task.title).dragTo(page.locator(`[data-day-column="${date}"]`))
+        const card = cardOf(page, task.title)
+        yield* card.getByText("2:00 left").waitFor()
+        yield* card.dragTo(page.locator(`[data-day-column="${date}"]`))
 
         const planned = yield* becomes(blocksOf(task.id, date), (blocks) => blocks.length === 1)
         assert.strictEqual(planned[0]!.state, "planned")
+        yield* card.getByText("1:00 left").waitFor()
       })
     )
 
-    it.effect("starts work on a block's task from its popover, and stops the running block there", () =>
+    it.effect("keeps a task in Plan and shows the reason when the API refuses to plan it", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({
+          payload: { title: Suite.unique("Refused"), space: space.id, estimate: 60 }
+        })
+        const date = yield* day(65)
+        const page = yield* Suite.signedInPage
+        yield* Effect.promise(() =>
+          page.raw.route("**/work/blocks", (route) =>
+            route.request().method() === "POST"
+              ? route.fulfill({
+                  status: 409,
+                  json: { _tag: "Refused", code: "test", reason: "The calendar is full that day." }
+                })
+              : route.fallback()
+          )
+        )
+        yield* page.goto(`/?view=day&date=${date}`)
+
+        yield* cardOf(page, task.title).dragTo(page.locator(`[data-day-column="${date}"]`))
+        yield* page.getByText("The calendar is full that day.").waitFor()
+        yield* cardOf(page, task.title).getByText("1:00 left").waitFor()
+        assert.strictEqual((yield* blocksOf(task.id, date)).length, 0)
+      })
+    )
+
+    it.effect("lists invitations and inbox tasks under Inbox, and accepts an invitation there", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const captured = yield* client.work.addTask({
+          payload: { title: Suite.unique("Captured"), space: space.id, status: "inbox" }
+        })
+        const date = yield* day(2)
+        const review = yield* sampleEvent("Quarterly review", work, date)
+        const page = yield* Suite.signedInPage
+        // The sample calendar keeps no replies, so once one is sent the API's answer carries it to the page.
+        let replied = false
+        yield* Effect.promise(() =>
+          page.raw.route(`**/calendar/events/${review.id}/reply`, (route) => {
+            replied = true
+            return route.fallback()
+          })
+        )
+        yield* Effect.promise(() =>
+          page.raw.route("**/calendar/events?*", async (route) => {
+            const response = await route.fetch()
+            const events: ReadonlyArray<{ readonly id: string }> = await response.json()
+            await route.fulfill({
+              response,
+              json: events.map((event) => (replied && event.id === review.id ? { ...event, rsvp: "accepted" } : event))
+            })
+          })
+        )
+        yield* page.goto(`/?view=week&date=${date}`)
+
+        const panel = panelOf(page)
+        yield* panel.getByRole("tab", { name: /^Inbox/ }).click()
+        yield* panel.getByRole("region", { name: "Captured, not sorted" }).getByText(captured.title).waitFor()
+        const invitations = panel.getByRole("region", { name: "Invitations to answer" })
+        yield* invitations.getByText("Quarterly review").waitFor()
+        yield* page.locator(`[data-item="${review.id}"][data-rsvp="needsAction"]`).waitFor()
+
+        yield* invitations.getByRole("button", { name: "Accept: Quarterly review" }).click()
+        yield* invitations.getByText("Quarterly review").waitFor({ state: "detached" })
+        yield* page.locator(`[data-item="${review.id}"][data-rsvp="accepted"]`).waitFor()
+      })
+    )
+
+    it.effect("lists the tasks in review under Review", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Checked"), space: space.id } })
+        yield* client.work.changeTask({ params: { id: task.id }, payload: { status: "review", comment: "Check it." } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto("/")
+
+        yield* panelOf(page)
+          .getByRole("tab", { name: /^Review/ })
+          .click()
+        yield* panelOf(page).getByRole("region", { name: "Agents wait for you" }).getByText(task.title).waitFor()
+      })
+    )
+
+    it.effect("opens an event selected on the grid in the panel, and closes it back to the tabs", () =>
+      Effect.gen(function* () {
+        const date = yield* day(2)
+        const dentist = yield* sampleEvent("Dentist", personal, date)
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/?view=week&date=${date}`)
+
+        yield* page.locator(`[data-item="${dentist.id}"]`).click()
+        const panel = panelOf(page)
+        yield* panel.getByRole("heading", { name: "Dentist" }).waitFor()
+        yield* page.waitForURL((url) => url.searchParams.get("item") === dentist.id)
+
+        yield* panel.getByRole("button", { name: "Back to Plan" }).click()
+        yield* panel.getByRole("tab", { name: /^Plan/, selected: true }).waitFor()
+        yield* panel.getByRole("heading", { name: "Dentist" }).waitFor({ state: "detached" })
+      })
+    )
+
+    it.effect("shows a deadline this week in the all-day row, and opens its task from there", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const date = yield* day(66)
+        const task = yield* client.work.addTask({
+          payload: { title: Suite.unique("Due Friday"), space: space.id, deadline: date }
+        })
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/?view=week&date=${date}`)
+
+        yield* page.getByRole("button", { name: `Deadline: ${task.title}` }).click()
+        yield* page.getByRole("dialog", { name: task.title }).waitFor()
+      })
+    )
+
+    it.effect("shows the hours of work and of meetings in the week", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Counted"), space: space.id } })
+        const date = yield* day(120)
+        yield* client.work.add({ payload: { task: task.id, start: at(date, "09:00"), end: at(date, "11:30") } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/?view=week&date=${date}`)
+        yield* page.getByText("2:30 work · 0:00 meetings this week").waitFor()
+
+        yield* page.goto(`/?view=week&date=${yield* day(1)}`)
+        yield* page.getByText(/^\d+:\d\d work · [1-9]\d*:\d\d meetings this week$/).waitFor()
+      })
+    )
+
+    it.effect("starts work on a block's task from its detail, and stops the running block there", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
@@ -286,12 +465,12 @@ describe("the console's calendar", () => {
         const running = yield* becomes(client.work.running(), (found) => found?.task === task.id)
 
         yield* page.goto(`/?view=day&date=${yield* day(0)}&item=${running!.id}`)
-        yield* page.getByRole("dialog").getByRole("button", { name: "Stop" }).click()
+        yield* panelOf(page).getByRole("button", { name: "Stop" }).click()
         yield* becomes(client.work.running(), (found) => found === null)
       })
     )
 
-    it.effect("moves a block to a typed time, opens its task, and removes it from its popover", () =>
+    it.effect("moves a block to a typed time, opens its task, and removes it from its detail", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
@@ -321,7 +500,7 @@ describe("the console's calendar", () => {
       })
     )
 
-    it.effect("moves and removes a finished block from its popover, asking before the removal", () =>
+    it.effect("moves and removes a finished block from its detail, asking before the removal", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
@@ -353,7 +532,7 @@ describe("the console's calendar", () => {
       })
     )
 
-    it.effect("confirms a draft block from its popover", () =>
+    it.effect("confirms a draft block from its detail", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace

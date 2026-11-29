@@ -303,3 +303,9 @@
   background-color: color-mix(in srgb, var(--event-bar) var(--event-fill-share), var(--muted));
   color: color-mix(in srgb, var(--event-bar) 25%, var(--muted-foreground));
 }
+
+/* An invitation still to answer: outlined in its calendar's colour until the owner replies. */
+.calendar-event[data-rsvp="needsAction"] {
+  outline: 1.5px dashed var(--event-bar);
+  outline-offset: -1.5px;
+}

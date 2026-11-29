@@ -1,4 +1,4 @@
-import * as React from "react"
+import type * as React from "react"
 import * as ReactQuery from "@tanstack/react-query"
 import * as LucideReact from "lucide-react"
 import * as ReactI18next from "react-i18next"
@@ -6,23 +6,20 @@ import * as Sonner from "sonner"
 
 import * as IconButton from "@/components/icon-button"
 import * as Button from "@/components/ui/button"
-import * as Popover from "@/components/ui/popover"
-import * as UseBlockMoveDialog from "@/features/tasks/hooks/use-block-move-dialog"
-import * as UseConfirmDrafts from "@/features/calendar/hooks/use-confirm-drafts"
 import * as Skeleton from "@/components/ui/skeleton"
+import * as UseConfirmDrafts from "@/features/calendar/hooks/use-confirm-drafts"
+import * as UseWhen from "@/features/calendar/hooks/use-when"
 import type * as Grid from "@/features/calendar/lib/grid"
 import * as Pointer from "@/features/calendar/lib/pointer"
-import * as Url from "@/features/calendar/lib/url"
 import * as Completion from "@/features/tasks/components/completion"
 import * as TaskBits from "@/features/tasks/components/task-bits"
+import * as UseBlockMoveDialog from "@/features/tasks/hooks/use-block-move-dialog"
 import * as UseClock from "@/features/tasks/hooks/use-clock"
 import * as UseRemoveBlock from "@/features/tasks/hooks/use-remove-block"
 import * as Work from "@/features/tasks/lib/work"
 import * as Queries from "@/lib/api/generated/@tanstack/react-query.gen"
 import type * as Api from "@/lib/api/generated/types.gen"
 import * as Prague from "@/lib/prague"
-import * as CopyLink from "@/components/copy-link"
-import * as UseWhen from "@/features/calendar/hooks/use-when"
 
 const replies = ["accept", "tentative", "decline"] as const
 
@@ -35,7 +32,7 @@ const line = (icon: React.ReactNode, children: React.ReactNode) => (
 
 function Heading({ color, title, detail }: { color: string; title: string; detail: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-2.5 pe-14">
+    <div className="flex items-start gap-2.5">
       <span className="mt-1 h-3.5 w-1 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" />
       <div className="grid min-w-0 gap-0.5">
         <h2 className="font-heading leading-snug font-medium wrap-anywhere">{title}</h2>
@@ -45,7 +42,7 @@ function Heading({ color, title, detail }: { color: string; title: string; detai
   )
 }
 
-function EventCard({
+function EventDetail({
   event,
   calendars,
   color,
@@ -61,16 +58,21 @@ function EventCard({
   const { t } = ReactI18next.useTranslation("Calendar")
   const client = ReactQuery.useQueryClient()
   const when = UseWhen.useWhen()
-  const settle = {
+  const failed = (error: unknown) => Sonner.toast.error(Work.reasonOf(error) ?? t("failed"))
+  const settleAndClose = {
     onSuccess: () => {
       onDone()
       return client.invalidateQueries()
     },
-    onError: (error: unknown) => Sonner.toast.error(Work.reasonOf(error) ?? t("failed"))
+    onError: failed
   }
-  const cancel = ReactQuery.useMutation({ ...Queries.calendarCancelEventMutation(), ...settle })
-  const confirm = ReactQuery.useMutation({ ...Queries.calendarConfirmDraftMutation(), ...settle })
-  const reply = ReactQuery.useMutation({ ...Queries.calendarReplyToEventMutation(), ...settle })
+  const cancel = ReactQuery.useMutation({ ...Queries.calendarCancelEventMutation(), ...settleAndClose })
+  const confirm = ReactQuery.useMutation({ ...Queries.calendarConfirmDraftMutation(), ...settleAndClose })
+  const reply = ReactQuery.useMutation({
+    ...Queries.calendarReplyToEventMutation(),
+    onSuccess: () => client.invalidateQueries(),
+    onError: failed
+  })
   const busy = cancel.isPending || confirm.isPending || reply.isPending
   const editable = Pointer.editable(event, calendars)
   const calendar = calendars.find((each) => each.id === event.calendar)?.name ?? ""
@@ -101,7 +103,7 @@ function EventCard({
         {event.attendees.length > 0 &&
           line(
             <LucideReact.UsersIcon />,
-            <ul className="grid max-h-32 gap-1 overflow-y-auto">
+            <ul className="grid gap-1">
               {event.attendees.map((attendee) => (
                 <li key={attendee.email ?? attendee.name} className="flex items-center gap-2">
                   <span className="truncate">{attendee.name ?? attendee.email}</span>
@@ -111,8 +113,7 @@ function EventCard({
               ))}
             </ul>
           )}
-        {event.notes !== null &&
-          line(<LucideReact.TextIcon />, <p className="line-clamp-6 whitespace-pre-wrap">{event.notes}</p>)}
+        {event.notes !== null && line(<LucideReact.TextIcon />, <p className="whitespace-pre-wrap">{event.notes}</p>)}
         {!editable && event.kind !== "invitation" && (
           <p className="text-xs text-muted-foreground">{t("event.readonly", { calendar })}</p>
         )}
@@ -167,7 +168,7 @@ function EventCard({
   )
 }
 
-function BlockCard({
+function BlockDetail({
   block,
   color,
   onOpenTask,
@@ -280,20 +281,8 @@ function BlockCard({
   )
 }
 
-/**
- * Where the item's first tile is, brought into view; a wide tile counts as its start, so the popover sits beside it
- * rather than past the window's edge. The top middle of the window stands in when the view hides the item.
- */
-const placeOf = (id: string) => {
-  const tile = document.querySelector(`[data-item="${CSS.escape(id)}"]`)
-  if (tile === null) return new DOMRect(window.innerWidth / 2, 120, 0, 0)
-  tile.scrollIntoView({ block: "center" })
-  const { left, top, width, height } = tile.getBoundingClientRect()
-  return new DOMRect(left, top, Math.min(width, 240), height)
-}
-
-/** What an event or a block in the grid is, beside it, with the actions that need no form. */
-export function ItemPopover({
+/** What an event or a block in the grid is, with the actions that need no form. */
+export function ItemDetail({
   item,
   calendars,
   colorOf,
@@ -301,61 +290,33 @@ export function ItemPopover({
   onEdit,
   onOpenTask
 }: {
-  item: Grid.Item | null
+  item: Grid.Item
   calendars: ReadonlyArray<Api.CalendarEncoded>
   colorOf: (calendar: number) => string
   onClose: () => void
   onEdit: (event: Api.EventEncoded) => void
   onOpenTask: (block: Api.BlockEncoded) => void
 }) {
-  const { t } = ReactI18next.useTranslation("Calendar")
-  const id = item === null ? null : item.kind === "event" ? item.event.id : item.block.id
-  const [at, setAt] = React.useState<DOMRect | null>(null)
-  React.useEffect(() => {
-    if (id === null) return setAt(null)
-    const timer = setTimeout(() => setAt(placeOf(id)))
-    return () => clearTimeout(timer)
-  }, [id])
-
   return (
-    <Popover.Popover open={item !== null && at !== null} onOpenChange={(open) => !open && onClose()}>
-      <Popover.PopoverAnchor
-        className="pointer-events-none fixed"
-        style={at === null ? undefined : { left: at.left, top: at.top, width: at.width, height: at.height }}
-      />
-      <Popover.PopoverContent
-        side="right"
-        align="start"
-        collisionPadding={12}
-        className="w-80 gap-3 p-3"
-        onOpenAutoFocus={(event) => event.preventDefault()}
-      >
-        <div className="absolute top-2 right-2 flex">
-          {item !== null && <CopyLink.CopyLink url={Url.itemUrl(item)} className="size-7" />}
-          <IconButton.IconButton label={t("item.close")} className="size-7" onClick={onClose}>
-            <LucideReact.XIcon />
-          </IconButton.IconButton>
-        </div>
-        {item?.kind === "event" && (
-          <EventCard
-            key={item.event.id}
-            event={item.event}
-            calendars={calendars}
-            color={colorOf(item.event.calendar)}
-            onEdit={() => onEdit(item.event)}
-            onDone={onClose}
-          />
-        )}
-        {item?.kind === "block" && (
-          <BlockCard
-            key={item.block.id}
-            block={item.block}
-            color={colorOf(item.block.calendar)}
-            onOpenTask={() => onOpenTask(item.block)}
-            onDone={onClose}
-          />
-        )}
-      </Popover.PopoverContent>
-    </Popover.Popover>
+    <div className="flex flex-col gap-3">
+      {item.kind === "event" ? (
+        <EventDetail
+          key={item.event.id}
+          event={item.event}
+          calendars={calendars}
+          color={colorOf(item.event.calendar)}
+          onEdit={() => onEdit(item.event)}
+          onDone={onClose}
+        />
+      ) : (
+        <BlockDetail
+          key={item.block.id}
+          block={item.block}
+          color={colorOf(item.block.calendar)}
+          onOpenTask={() => onOpenTask(item.block)}
+          onDone={onClose}
+        />
+      )}
+    </div>
   )
 }

@@ -9,15 +9,15 @@ import * as IconButton from "@/components/icon-button"
 import * as Button from "@/components/ui/button"
 import * as Skeleton from "@/components/ui/skeleton"
 import * as CalendarFilter from "@/features/calendar/components/calendar-filter"
+import * as CalendarPanel from "@/features/calendar/components/calendar-panel"
 import * as DraftControls from "@/features/calendar/components/draft-controls"
 import * as UseConfirmDrafts from "@/features/calendar/hooks/use-confirm-drafts"
 import * as UseEventDialog from "@/features/calendar/hooks/use-event-dialog"
 import * as Grid from "@/features/calendar/lib/grid"
 import * as UseHiddenCalendars from "@/features/calendar/hooks/use-hidden-calendars"
-import * as ItemPopover from "@/features/calendar/components/item-popover"
+import * as Load from "@/features/calendar/lib/load"
 import * as MonthGrid from "@/features/calendar/components/month-grid"
 import * as Pointer from "@/features/calendar/lib/pointer"
-import * as TasksPanel from "@/features/calendar/components/tasks-panel"
 import * as TimeGrid from "@/features/calendar/components/time-grid"
 import * as Url from "@/features/calendar/lib/url"
 import * as Work from "@/features/tasks/lib/work"
@@ -44,6 +44,7 @@ export function CalendarPage() {
   const events = ReactQuery.useQuery(Queries.calendarEventsOptions({ query: span }))
   const blocks = ReactQuery.useQuery(Queries.workBlocksOptions({ query: span }))
   const calendars = ReactQuery.useQuery(Queries.calendarCalendarsOptions())
+  const tasks = ReactQuery.useQuery(Queries.workTasksOptions())
   const allCalendars = calendars.data ?? []
   const enabledCalendars = allCalendars.filter((calendar) => calendar.enabled)
   const { hidden, toggle } = UseHiddenCalendars.useHiddenCalendars()
@@ -55,9 +56,9 @@ export function CalendarPage() {
   const draftsInView =
     shownEvents.filter((event) => event.draft !== null).length +
     shownBlocks.filter((block) => block.state === "draft").length
+  const hours = Load.hoursOf(shownEvents, shownBlocks, days, now)
 
   const [drafting, setDrafting] = React.useState(false)
-  const [planner, setPlanner] = React.useState(false)
   const eventDialog = UseEventDialog.useEventDialog()
 
   const settle = {
@@ -81,8 +82,8 @@ export function CalendarPage() {
     else moveEvent.mutate({ path: { id: item.event.id }, body })
   }
 
-  const open = (item: Grid.Item) =>
-    void setUrl({ item: item.kind === "event" ? item.event.id : item.block.id }, { history: "push" })
+  const openItem = (id: string) => void setUrl({ item: id }, { history: "push" })
+  const open = (item: Grid.Item) => openItem(item.kind === "event" ? item.event.id : item.block.id)
   const close = () => void setUrl({ item: null })
 
   const openedEvent = shownEvents.find((event) => event.id === itemId)
@@ -115,10 +116,12 @@ export function CalendarPage() {
         days={days}
         events={shownEvents}
         blocks={shownBlocks}
+        tasks={tasks.data ?? []}
         now={now}
         colorOf={colorOf}
         canMove={canMove}
         onOpen={open}
+        onOpenTask={openTask}
         onCreate={(placement) => eventDialog.open({ state: { kind: "create", placement, draft: drafting } })}
         onMove={move}
         onPlanTask={(id, placement) => plan.mutate({ body: { task: id, ...Pointer.span(placement), draft: drafting } })}
@@ -154,7 +157,7 @@ export function CalendarPage() {
             <LucideReact.ChevronRightIcon />
           </IconButton.IconButton>
         </div>
-        <h1 className="me-auto text-2xl tracking-tight first-letter:uppercase">
+        <h1 className="text-2xl tracking-tight first-letter:uppercase">
           <span className="font-semibold">
             {Prague.dayLabel(
               anchor,
@@ -164,6 +167,9 @@ export function CalendarPage() {
           </span>{" "}
           <span className="text-muted-foreground">{anchor.slice(0, 4)}</span>
         </h1>
+        <span className="me-auto text-xs text-muted-foreground tabular-nums">
+          {t(`hours.${view}`, { work: Prague.duration(hours.work), meetings: Prague.duration(hours.meetings) })}
+        </span>
         <div className="flex rounded-md border p-0.5" role="group" aria-label={t("view.label")}>
           {Grid.views.map((option) => (
             <Button.Button
@@ -181,16 +187,6 @@ export function CalendarPage() {
           <CalendarFilter.CalendarFilter calendars={enabledCalendars} hidden={hidden} onToggle={toggle} />
         )}
         <DraftControls.DraftControls drafting={drafting} inView={draftsInView} onDrafting={setDrafting} />
-        {view !== "month" && (
-          <Button.Button
-            variant={planner ? "secondary" : "outline"}
-            aria-pressed={planner}
-            onClick={() => setPlanner(!planner)}
-          >
-            <LucideReact.ListTodoIcon />
-            {t("planner.title")}
-          </Button.Button>
-        )}
         <Button.Button
           onClick={() =>
             eventDialog.open({
@@ -213,7 +209,7 @@ export function CalendarPage() {
         </p>
       )}
 
-      <div className="relative flex min-h-[32rem] flex-1">
+      <div className="flex min-h-[32rem] flex-1 gap-4">
         <div
           className={Utils.cn(
             "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background transition-opacity",
@@ -223,23 +219,18 @@ export function CalendarPage() {
         >
           {grid()}
         </div>
-        {planner && view !== "month" && <TasksPanel.TasksPanel onClose={() => setPlanner(false)} />}
+        <CalendarPanel.CalendarPanel
+          item={openedItem}
+          events={shownEvents}
+          calendars={allCalendars}
+          now={now}
+          colorOf={colorOf}
+          onOpenEvent={(event) => openItem(event.id)}
+          onOpenTask={openTask}
+          onClose={close}
+          onEdit={(event) => eventDialog.open({ state: { kind: "edit", event } })}
+        />
       </div>
-
-      <ItemPopover.ItemPopover
-        item={openedItem}
-        calendars={allCalendars}
-        colorOf={colorOf}
-        onClose={close}
-        onEdit={(event) => {
-          close()
-          eventDialog.open({ state: { kind: "edit", event } })
-        }}
-        onOpenTask={(block) => {
-          close()
-          openTask(block.task)
-        }}
-      />
     </div>
   )
 }

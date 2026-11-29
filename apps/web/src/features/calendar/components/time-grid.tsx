@@ -5,6 +5,7 @@ import * as ReactI18next from "react-i18next"
 import * as IconButton from "@/components/icon-button"
 import * as Grid from "@/features/calendar/lib/grid"
 import * as Items from "@/features/calendar/components/items"
+import * as Plan from "@/features/calendar/lib/plan"
 import * as Pointer from "@/features/calendar/lib/pointer"
 import type * as Track from "@/features/calendar/lib/track-pointer"
 import * as Gestures from "@/features/calendar/hooks/use-grid-gestures"
@@ -50,10 +51,13 @@ interface Props {
   readonly days: ReadonlyArray<string>
   readonly events: ReadonlyArray<Api.EventEncoded>
   readonly blocks: ReadonlyArray<Api.BlockEncoded>
+  /** The tasks whose deadlines show in the all-day row. */
+  readonly tasks: ReadonlyArray<Api.TaskSummaryEncoded>
   readonly now: string
   readonly colorOf: (calendar: number) => string
   readonly canMove: (item: Grid.Item) => boolean
   readonly onOpen: (item: Grid.Item) => void
+  readonly onOpenTask: (task: string) => void
   readonly onCreate: (placement: Pointer.Placement) => void
   readonly onMove: (item: Grid.Item, placement: Pointer.Placement) => void
   readonly onPlanTask: (task: string, placement: Pointer.Placement) => void
@@ -64,10 +68,12 @@ export function TimeGrid({
   days,
   events,
   blocks,
+  tasks,
   now,
   colorOf,
   canMove,
   onOpen,
+  onOpenTask,
   onCreate,
   onMove,
   onPlanTask,
@@ -146,6 +152,14 @@ export function TimeGrid({
                   item={{ kind: "event", event }}
                   color={colorOf(event.calendar)}
                   onOpen={() => gestures.open({ kind: "event", event })}
+                />
+              ))}
+              {Plan.deadlinesOn(tasks, column.day).map((task) => (
+                <Items.DeadlineChip
+                  key={task.id}
+                  task={task}
+                  overdue={column.day < today}
+                  onOpen={() => onOpenTask(task.id)}
                 />
               ))}
             </div>
