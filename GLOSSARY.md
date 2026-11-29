@@ -28,6 +28,10 @@ _Avoid_: Calendar insights, calendar stats, report, dashboard
 Insights read as a table: the time each project, task and meeting took in a period, against the period's days, weeks or months, with totals both ways.
 _Avoid_: Time report, worklog
 
+**Rail**:
+The narrow column of icons down the web app's left edge that opens its four pages, Calendar, Tasks, Insights and Settings, with the account and the theme at its foot.
+_Avoid_: Sidebar, navbar
+
 **Backup**:
 A full copy of the database, named `ras-<Prague time>.db`, in the R2 bucket. Cloud Scheduler asks for one every night through the backup route, and the owner takes one with `ras backup`.
 _Avoid_: Snapshot, dump, export
