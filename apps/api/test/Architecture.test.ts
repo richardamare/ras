@@ -106,6 +106,16 @@ describe("the architecture", () => {
     )
   })
 
+  it("writes each service method as an Effect.fn named after the service, so a failure's trace names it", () => {
+    assert.deepStrictEqual(
+      offending(
+        /^\s+\w+: \([^<\n]*\) =>\s+Effect\.gen\(function\* \(\) \{/m,
+        (path) => !/^packages\/[a-z]+\/src\//.test(path) || path.endsWith("Repository.ts")
+      ),
+      []
+    )
+  })
+
   it("lets only apps/api import a module's descriptor", () => {
     assert.deepStrictEqual(
       offending(/from "@ras\/\w+\/module"/, (path) => path.startsWith("apps/api/")),

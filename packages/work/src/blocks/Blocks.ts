@@ -116,32 +116,27 @@ export class Blocks extends Context.Service<
       const block = (id: string) => Effect.flatMap(storedBlocks.byId(id), Errors.orNotFound("work block", id))
 
       /** An open task of the owner's, in a space whose calendar takes its blocks. */
-      const workable = (id: Task.TaskId, verb: string) =>
-        Effect.gen(function* () {
-          const found = yield* tasks.byId(id)
-          if (Option.isNone(found)) return yield* new Errors.NotFound({ subject: "task", id })
-          const task = found.value.summary
-          if (task.status === "done")
-            return yield* refuse(
-              "done",
-              `"${task.title}" is done, so ras is not ${verb} work on it.`,
-              "Reopen it first."
-            )
-          if (task.assignee !== "owner")
-            return yield* refuse(
-              "agent",
-              `"${task.title}" is assigned to ${task.assignee}, and an agent's work takes none of the owner's time.`,
-              "Assign it to the owner first."
-            )
-          const space = Option.getOrThrow(yield* spaces.byId(task.space))
-          if (space.calendar === null)
-            return yield* refuse(
-              "calendar",
-              `The space ${space.name} has no calendar for its work blocks yet.`,
-              "Choose its personal calendar under Settings, Spaces."
-            )
-          return { task, calendar: space.calendar }
-        })
+      const workable = Effect.fn("Blocks.workable")(function* (id: Task.TaskId, verb: string) {
+        const found = yield* tasks.byId(id)
+        if (Option.isNone(found)) return yield* new Errors.NotFound({ subject: "task", id })
+        const task = found.value.summary
+        if (task.status === "done")
+          return yield* refuse("done", `"${task.title}" is done, so ras is not ${verb} work on it.`, "Reopen it first.")
+        if (task.assignee !== "owner")
+          return yield* refuse(
+            "agent",
+            `"${task.title}" is assigned to ${task.assignee}, and an agent's work takes none of the owner's time.`,
+            "Assign it to the owner first."
+          )
+        const space = Option.getOrThrow(yield* spaces.byId(task.space))
+        if (space.calendar === null)
+          return yield* refuse(
+            "calendar",
+            `The space ${space.name} has no calendar for its work blocks yet.`,
+            "Choose its personal calendar under Settings, Spaces."
+          )
+        return { task, calendar: space.calendar }
+      })
 
       const save = <A>(
         action: Global.Action,
@@ -160,19 +155,18 @@ export class Blocks extends Context.Service<
           })
         )
 
-      const discard = (row: BlockRepository.StoredBlock) =>
-        Effect.gen(function* () {
-          if (Option.isSome(row.event)) yield* events.removeBlock(row.calendar, row.event.value)
-          yield* writes.run(
-            "work.block.removed",
-            Effect.as(storedBlocks.delete(row.id), {
-              result: undefined,
-              subject: `block/${row.id}`,
-              before: Option.some(shown(row)),
-              after: Option.none()
-            })
-          )
-        })
+      const discard = Effect.fn("Blocks.discard")(function* (row: BlockRepository.StoredBlock) {
+        if (Option.isSome(row.event)) yield* events.removeBlock(row.calendar, row.event.value)
+        yield* writes.run(
+          "work.block.removed",
+          Effect.as(storedBlocks.delete(row.id), {
+            result: undefined,
+            subject: `block/${row.id}`,
+            before: Option.some(shown(row)),
+            after: Option.none()
+          })
+        )
+      })
 
       /** A new block's row, with the event its calendar took unless it is a draft. */
       const create = (
@@ -207,65 +201,61 @@ export class Blocks extends Context.Service<
         })
 
       return Blocks.of({
-        blocks: (window) =>
-          Effect.gen(function* () {
-            const now = yield* DateTime.now
-            const from = yield* Time.toInstant(window.from)
-            const to = yield* Time.toInstant(window.to)
-            const found = yield* storedBlocks.overlapping(
-              { start: DateTime.formatIso(from), end: DateTime.formatIso(to) },
-              DateTime.formatIso(now)
-            )
-            return found.map((row) => view(row, now))
-          }),
+        blocks: Effect.fn("Blocks.blocks")(function* (window) {
+          const now = yield* DateTime.now
+          const from = yield* Time.toInstant(window.from)
+          const to = yield* Time.toInstant(window.to)
+          const found = yield* storedBlocks.overlapping(
+            { start: DateTime.formatIso(from), end: DateTime.formatIso(to) },
+            DateTime.formatIso(now)
+          )
+          return found.map((row) => view(row, now))
+        }),
 
-        ofTask: (task) =>
-          Effect.gen(function* () {
-            yield* Effect.flatMap(tasks.byId(task), Errors.orNotFound("task", task))
-            const now = yield* DateTime.now
-            return (yield* storedBlocks.ofTask(task)).map((row) => view(row, now))
-          }),
+        ofTask: Effect.fn("Blocks.ofTask")(function* (task) {
+          yield* Effect.flatMap(tasks.byId(task), Errors.orNotFound("task", task))
+          const now = yield* DateTime.now
+          return (yield* storedBlocks.ofTask(task)).map((row) => view(row, now))
+        }),
 
         running: Effect.gen(function* () {
           const now = yield* DateTime.now
           return Option.map(yield* storedBlocks.running, (row) => view(row, now))
         }),
 
-        add: (input) =>
-          Effect.gen(function* () {
-            const target = yield* workable(input.task, "adding")
-            const start = yield* Time.toInstant(input.start)
-            const end = yield* Time.toInstant(input.end)
-            yield* length(start, end)
-            const draft = input.draft === true
-            return yield* create(
-              draft ? "work.block.drafted" : "work.block.added",
-              target,
-              start,
-              Option.some(end),
-              draft ? Option.none() : Option.some(end)
-            )
-          }).pipe(one.withPermit),
+        add: Effect.fn("Blocks.add")(function* (input) {
+          const target = yield* workable(input.task, "adding")
+          const start = yield* Time.toInstant(input.start)
+          const end = yield* Time.toInstant(input.end)
+          yield* length(start, end)
+          const draft = input.draft === true
+          return yield* create(
+            draft ? "work.block.drafted" : "work.block.added",
+            target,
+            start,
+            Option.some(end),
+            draft ? Option.none() : Option.some(end)
+          )
+        }, one.withPermit),
 
-        start: (task) =>
-          Effect.gen(function* () {
-            const target = yield* workable(task, "starting")
-            const running = yield* storedBlocks.running
-            if (Option.isSome(running))
-              return yield* refuse(
-                "running",
-                `${running.value.title} has been running since ${clock(running.value.start)}.`,
-                "Stop it with stop_work first."
-              )
-            const now = yield* DateTime.now
-            return yield* create(
-              "work.block.started",
-              target,
-              now,
-              Option.none(),
-              Option.some(DateTime.add(now, { milliseconds: runningEvent }))
+        start: Effect.fn("Blocks.start")(function* (task) {
+          const target = yield* workable(task, "starting")
+          const running = yield* storedBlocks.running
+          if (Option.isSome(running))
+            return yield* refuse(
+              "running",
+              `${running.value.title} has been running since ${clock(running.value.start)}.`,
+              "Stop it with stop_work first."
             )
-          }).pipe(one.withPermit),
+          const now = yield* DateTime.now
+          return yield* create(
+            "work.block.started",
+            target,
+            now,
+            Option.none(),
+            Option.some(DateTime.add(now, { milliseconds: runningEvent }))
+          )
+        }, one.withPermit),
 
         stop: Effect.gen(function* () {
           const found = yield* storedBlocks.running
@@ -289,70 +279,66 @@ export class Blocks extends Context.Service<
           )
         }).pipe(one.withPermit),
 
-        move: (input) =>
-          Effect.gen(function* () {
-            const row = yield* block(input.block)
-            const now = yield* DateTime.now
-            if (stateOf(row, now) === "running")
-              return yield* refuse("running", `${row.title} is running.`, "Stop it with stop_work before moving it.")
-            const start = yield* Time.toInstant(input.start)
-            const end = yield* Time.toInstant(input.end)
-            yield* length(start, end)
-            if (Option.isSome(row.event))
-              yield* events.moveBlock(row.calendar, row.event.value, {
-                id: row.id,
-                title: row.title,
-                span: span(start, end)
-              })
-            const moved: BlockRepository.StoredBlock = { ...row, start, end: Option.some(end) }
-            return yield* save(
-              "work.block.moved",
-              moved,
-              view(moved, now),
-              Option.some(shown(row)),
-              Option.some(shown(moved))
-            )
-          }).pipe(one.withPermit),
-
-        remove: (id) =>
-          Effect.gen(function* () {
-            const row = yield* block(id)
-            if (stateOf(row, yield* DateTime.now) === "running")
-              return yield* refuse("running", `${row.title} is running.`, "Stop it with stop_work before removing it.")
-            yield* discard(row)
-          }).pipe(one.withPermit),
-
-        release: (task) =>
-          Effect.gen(function* () {
-            const now = yield* DateTime.now
-            const rows = yield* storedBlocks.ofTask(task)
-            yield* Effect.forEach(
-              rows.filter((row) => !started(row, now)),
-              discard,
-              { discard: true }
-            )
-          }).pipe(one.withPermit),
-
-        confirm: (id) =>
-          Effect.gen(function* () {
-            const row = yield* block(id)
-            if (Option.isSome(row.event))
-              return yield* refuse("confirmed", `This block of ${row.title} is not a draft.`, "Move it with move_work.")
-            const end = Option.getOrThrow(row.end)
-            const placed = yield* events.placeBlock(row.calendar, {
+        move: Effect.fn("Blocks.move")(function* (input) {
+          const row = yield* block(input.block)
+          const now = yield* DateTime.now
+          if (stateOf(row, now) === "running")
+            return yield* refuse("running", `${row.title} is running.`, "Stop it with stop_work before moving it.")
+          const start = yield* Time.toInstant(input.start)
+          const end = yield* Time.toInstant(input.end)
+          yield* length(start, end)
+          if (Option.isSome(row.event))
+            yield* events.moveBlock(row.calendar, row.event.value, {
               id: row.id,
               title: row.title,
-              span: span(row.start, end)
+              span: span(start, end)
             })
-            const confirmed: BlockRepository.StoredBlock = { ...row, event: Option.some(placed) }
-            return yield* save(
-              "work.block.confirmed",
-              confirmed,
-              view(confirmed, yield* DateTime.now),
-              Option.some({ draft: true }),
-              Option.some({ draft: false })
-            )
-          }).pipe(one.withPermit)
+          const moved: BlockRepository.StoredBlock = { ...row, start, end: Option.some(end) }
+          return yield* save(
+            "work.block.moved",
+            moved,
+            view(moved, now),
+            Option.some(shown(row)),
+            Option.some(shown(moved))
+          )
+        }, one.withPermit),
+
+        remove: Effect.fn("Blocks.remove")(function* (id) {
+          const row = yield* block(id)
+          if (stateOf(row, yield* DateTime.now) === "running")
+            return yield* refuse("running", `${row.title} is running.`, "Stop it with stop_work before removing it.")
+          yield* discard(row)
+        }, one.withPermit),
+
+        release: Effect.fn("Blocks.release")(function* (task) {
+          const now = yield* DateTime.now
+          const rows = yield* storedBlocks.ofTask(task)
+          yield* Effect.forEach(
+            rows.filter((row) => !started(row, now)),
+            discard,
+            { discard: true }
+          )
+        }, one.withPermit),
+
+        confirm: Effect.fn("Blocks.confirm")(function* (id) {
+          const row = yield* block(id)
+          if (Option.isSome(row.event))
+            return yield* refuse("confirmed", `This block of ${row.title} is not a draft.`, "Move it with move_work.")
+          const end = Option.getOrThrow(row.end)
+          const placed = yield* events.placeBlock(row.calendar, {
+            id: row.id,
+            title: row.title,
+            span: span(row.start, end)
+          })
+          const confirmed: BlockRepository.StoredBlock = { ...row, event: Option.some(placed) }
+          return yield* save(
+            "work.block.confirmed",
+            confirmed,
+            view(confirmed, yield* DateTime.now),
+            Option.some({ draft: true }),
+            Option.some({ draft: false })
+          )
+        }, one.withPermit)
       })
     })
   )

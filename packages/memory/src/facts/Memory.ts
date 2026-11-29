@@ -256,126 +256,121 @@ export class Memory extends Context.Service<
         })
 
       return Memory.of({
-        index: (filter) =>
-          Effect.gen(function* () {
-            yield* fresh
-            const { registry, error } = yield* Ref.get(loaded)
-            const { facts, invalid } = yield* scanned
-            const folder = filter.folder
-            const kept = Arr.filter(
-              facts,
-              (fact) =>
-                (filter.kind === undefined || fact.kind === filter.kind) &&
-                (folder === undefined || inFolder(fact.path, folder))
+        index: Effect.fn("Memory.index")(function* (filter) {
+          yield* fresh
+          const { registry, error } = yield* Ref.get(loaded)
+          const { facts, invalid } = yield* scanned
+          const folder = filter.folder
+          const kept = Arr.filter(
+            facts,
+            (fact) =>
+              (filter.kind === undefined || fact.kind === filter.kind) &&
+              (folder === undefined || inFolder(fact.path, folder))
+          )
+          return {
+            facts: Arr.map(kept, (fact) => ({ path: fact.path, kind: fact.kind, description: fact.description })),
+            invalid: Arr.filter(invalid, (file) => folder === undefined || inFolder(file.path, folder)),
+            kinds: Arr.map(registry.kinds, Registry.summaryOf),
+            registry: Option.getOrNull(error)
+          }
+        }),
+        read: Effect.fn("Memory.read")(function* (paths) {
+          yield* fresh
+          const { facts, invalid } = yield* scanned
+          const found = Arr.filter(facts, (fact) => paths.includes(fact.path))
+          const broken = Arr.filter(invalid, (file) => paths.includes(file.path))
+          return {
+            facts: found,
+            invalid: broken,
+            missing: Arr.filter(
+              paths,
+              (path) => !found.some((fact) => fact.path === path) && !broken.some((file) => file.path === path)
             )
-            return {
-              facts: Arr.map(kept, (fact) => ({ path: fact.path, kind: fact.kind, description: fact.description })),
-              invalid: Arr.filter(invalid, (file) => folder === undefined || inFolder(file.path, folder)),
-              kinds: Arr.map(registry.kinds, Registry.summaryOf),
-              registry: Option.getOrNull(error)
-            }
-          }),
-        read: (paths) =>
-          Effect.gen(function* () {
-            yield* fresh
-            const { facts, invalid } = yield* scanned
-            const found = Arr.filter(facts, (fact) => paths.includes(fact.path))
-            const broken = Arr.filter(invalid, (file) => paths.includes(file.path))
-            return {
-              facts: found,
-              invalid: broken,
-              missing: Arr.filter(
-                paths,
-                (path) => !found.some((fact) => fact.path === path) && !broken.some((file) => file.path === path)
-              )
-            }
-          }),
-        search: (query, limit) =>
-          Effect.gen(function* () {
-            yield* fresh
-            return yield* index.search(query, limit)
-          }),
-        write: (draft, version) =>
-          Effect.gen(function* () {
-            yield* refuseSecret(draft)
-            const agent = yield* acting
-            const decide = (registry: Registry.Registry, before: Option.Option<Current>) =>
-              Effect.gen(function* () {
-                const place = yield* Option.match(Registry.placeOf(registry, draft.path), {
-                  onNone: () =>
-                    refused(
-                      "path.unknown",
-                      `No kind in ${Registry.file} matches ${draft.path}.`,
-                      "Call memory_index for the kinds and their paths, and write under one of them."
-                    ),
-                  onSome: Effect.succeed
-                })
-                const problems = Registry.problemsOf(place, draft.properties)
-                if (problems.length > 0)
-                  return yield* refused(
-                    "fact.invalid",
-                    `${draft.path} breaks the rules of ${place.kind.name}: ${problems.join(" ")}`,
-                    "Call memory_index for the kind's properties and fix the write."
-                  )
-                yield* knownAgent(place, draft.properties)
-                const previous = propertiesOf(before)
-                if (
-                  !Registry.mayWrite(place, draft.properties, agent) ||
-                  (Option.isSome(before) && !Registry.mayWrite(place, previous, agent))
+          }
+        }),
+        search: Effect.fn("Memory.search")(function* (query, limit) {
+          yield* fresh
+          return yield* index.search(query, limit)
+        }),
+        write: Effect.fn("Memory.write")(function* (draft, version) {
+          yield* refuseSecret(draft)
+          const agent = yield* acting
+          const decide = (registry: Registry.Registry, before: Option.Option<Current>) =>
+            Effect.gen(function* () {
+              const place = yield* Option.match(Registry.placeOf(registry, draft.path), {
+                onNone: () =>
+                  refused(
+                    "path.unknown",
+                    `No kind in ${Registry.file} matches ${draft.path}.`,
+                    "Call memory_index for the kinds and their paths, and write under one of them."
+                  ),
+                onSome: Effect.succeed
+              })
+              const problems = Registry.problemsOf(place, draft.properties)
+              if (problems.length > 0)
+                return yield* refused(
+                  "fact.invalid",
+                  `${draft.path} breaks the rules of ${place.kind.name}: ${problems.join(" ")}`,
+                  "Call memory_index for the kind's properties and fix the write."
                 )
-                  return yield* forbidden(place, Option.isSome(before) ? previous : draft.properties, draft.path)
-                yield* Option.match(before, {
-                  onNone: () =>
-                    Option.isSome(version)
-                      ? refused(
-                          "fact.gone",
-                          `The fact ${draft.path} was deleted since it was read.`,
-                          "Write it again without a version to create it."
-                        )
-                      : Effect.void,
-                  onSome: (existing) =>
-                    Option.match(version, {
-                      onNone: () =>
-                        refused(
-                          "fact.exists",
-                          `The fact ${draft.path} exists. Its current text, version ${existing.version}:\n\n${existing.content}`,
-                          "Pass the version you read to change it."
-                        ),
-                      onSome: (read) => (read === existing.version ? Effect.void : changed(draft.path, existing))
-                    })
-                })
-                return Option.some({ content: Fact.render(place, draft), kind: place.kind.name })
+              yield* knownAgent(place, draft.properties)
+              const previous = propertiesOf(before)
+              if (
+                !Registry.mayWrite(place, draft.properties, agent) ||
+                (Option.isSome(before) && !Registry.mayWrite(place, previous, agent))
+              )
+                return yield* forbidden(place, Option.isSome(before) ? previous : draft.properties, draft.path)
+              yield* Option.match(before, {
+                onNone: () =>
+                  Option.isSome(version)
+                    ? refused(
+                        "fact.gone",
+                        `The fact ${draft.path} was deleted since it was read.`,
+                        "Write it again without a version to create it."
+                      )
+                    : Effect.void,
+                onSome: (existing) =>
+                  Option.match(version, {
+                    onNone: () =>
+                      refused(
+                        "fact.exists",
+                        `The fact ${draft.path} exists. Its current text, version ${existing.version}:\n\n${existing.content}`,
+                        "Pass the version you read to change it."
+                      ),
+                    onSome: (read) => (read === existing.version ? Effect.void : changed(draft.path, existing))
+                  })
               })
-            const { before, after } = yield* publish(draft.path, decide)
-            const written = Option.getOrThrow(after)
-            yield* audited("memory.fact.written", draft.path, before, Option.some(written.content))
-            return { path: draft.path, kind: written.kind, version: Fact.version(written.content) }
-          }),
-        remove: (path, version) =>
-          Effect.gen(function* () {
-            const agent = yield* acting
-            const decide = (registry: Registry.Registry, before: Option.Option<Current>) =>
-              Effect.gen(function* () {
-                const existing = yield* Errors.orNotFound("fact", path)(before)
-                if (existing.version !== version) return yield* changed(path, existing)
-                const properties = propertiesOf(before)
-                yield* Option.match(Registry.placeOf(registry, path), {
-                  onNone: () =>
-                    Option.isSome(agent)
-                      ? refused(
-                          "write.forbidden",
-                          `${path} is not a fact of any kind, so only the owner deletes it.`,
-                          "Ask the owner to delete it."
-                        )
-                      : Effect.void,
-                  onSome: (place) =>
-                    Registry.mayWrite(place, properties, agent) ? Effect.void : forbidden(place, properties, path)
-                })
-                return Option.none<{ readonly content: string; readonly kind: string }>()
+              return Option.some({ content: Fact.render(place, draft), kind: place.kind.name })
+            })
+          const { before, after } = yield* publish(draft.path, decide)
+          const written = Option.getOrThrow(after)
+          yield* audited("memory.fact.written", draft.path, before, Option.some(written.content))
+          return { path: draft.path, kind: written.kind, version: Fact.version(written.content) }
+        }),
+        remove: Effect.fn("Memory.remove")(function* (path, version) {
+          const agent = yield* acting
+          const decide = (registry: Registry.Registry, before: Option.Option<Current>) =>
+            Effect.gen(function* () {
+              const existing = yield* Errors.orNotFound("fact", path)(before)
+              if (existing.version !== version) return yield* changed(path, existing)
+              const properties = propertiesOf(before)
+              yield* Option.match(Registry.placeOf(registry, path), {
+                onNone: () =>
+                  Option.isSome(agent)
+                    ? refused(
+                        "write.forbidden",
+                        `${path} is not a fact of any kind, so only the owner deletes it.`,
+                        "Ask the owner to delete it."
+                      )
+                    : Effect.void,
+                onSome: (place) =>
+                  Registry.mayWrite(place, properties, agent) ? Effect.void : forbidden(place, properties, path)
               })
-            const { before } = yield* publish(path, decide)
-            yield* audited("memory.fact.deleted", path, before, Option.none())
-          }),
+              return Option.none<{ readonly content: string; readonly kind: string }>()
+            })
+          const { before } = yield* publish(path, decide)
+          yield* audited("memory.fact.deleted", path, before, Option.none())
+        }),
         sync
       })
     })

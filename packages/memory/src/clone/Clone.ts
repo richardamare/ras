@@ -104,19 +104,18 @@ export class Clone extends Context.Service<
           )
         }),
         read: (file) => read(file),
-        commit: ({ path: file, content, message }) =>
-          Effect.gen(function* () {
-            const at = path.join(root, file)
-            yield* Option.match(content, {
-              onNone: () => filesystem(fs.remove(at)),
-              onSome: (text) =>
-                filesystem(
-                  Effect.andThen(fs.makeDirectory(path.dirname(at), { recursive: true }), fs.writeFileString(at, text))
-                )
-            })
-            yield* git("add", "--all", "--", file)
-            yield* git("commit", "--quiet", "--no-verify", "--message", message, "--", file)
-          }),
+        commit: Effect.fn("Clone.commit")(function* ({ path: file, content, message }) {
+          const at = path.join(root, file)
+          yield* Option.match(content, {
+            onNone: () => filesystem(fs.remove(at)),
+            onSome: (text) =>
+              filesystem(
+                Effect.andThen(fs.makeDirectory(path.dirname(at), { recursive: true }), fs.writeFileString(at, text))
+              )
+          })
+          yield* git("add", "--all", "--", file)
+          yield* git("commit", "--quiet", "--no-verify", "--message", message, "--", file)
+        }),
         push: tracked
           ? Effect.flatMap(run(["push", "--quiet"]), ({ output, code }) =>
               code === 0

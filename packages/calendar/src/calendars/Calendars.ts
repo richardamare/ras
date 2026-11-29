@@ -263,18 +263,16 @@ export class Calendar extends Context.Service<
           )
 
     /** The events and drafts of every connected calendar that overlap the span, copies included. */
-    const gathered = (state: State, span: Span.Span) =>
-      Effect.gen(function* () {
-        const found = yield* read(state, span)
-        const drafted = Arr.map(yield* drafts.inSpan(span), entryOfDraft)
-        const blocks = Arr.map(yield* busy.drafts(span), entryOfBlockDraft)
-        return [...found, ...drafted, ...blocks]
-      })
+    const gathered = Effect.fn("Calendar.gathered")(function* (state: State, span: Span.Span) {
+      const found = yield* read(state, span)
+      const drafted = Arr.map(yield* drafts.inSpan(span), entryOfDraft)
+      const blocks = Arr.map(yield* busy.drafts(span), entryOfBlockDraft)
+      return [...found, ...drafted, ...blocks]
+    })
 
-    const entriesOf = (state: State, span: Span.Span) =>
-      Effect.gen(function* () {
-        return originals(yield* gathered(state, span), shownOf(yield* listed)).toSorted(byStart)
-      })
+    const entriesOf = Effect.fn("Calendar.entriesOf")(function* (state: State, span: Span.Span) {
+      return originals(yield* gathered(state, span), shownOf(yield* listed)).toSorted(byStart)
+    })
 
     const entries = (span: Span.Span) => Effect.flatMap(current, (state) => entriesOf(state, span))
 
@@ -287,106 +285,96 @@ export class Calendar extends Context.Service<
           )
         ),
 
-      changeCalendar: (id, change) =>
-        Effect.gen(function* () {
-          const found = Arr.findFirst(yield* connected, ({ calendar }) => calendar.id === id)
-          if (Option.isNone(found)) return yield* new Errors.NotFound({ subject: "calendar", id: String(id) })
-          const before = found.value.calendar
-          const after = new CalendarSchema.Calendar({ ...before, ...change })
-          const diff = Global.changed(
-            Global.snapshot(CalendarSchema.Calendar, before),
-            Global.snapshot(CalendarSchema.Calendar, after)
-          )
-          return yield* writes.run(
-            "calendar.calendar.changed",
-            Effect.as(calendars.change(after), {
-              result: after,
-              subject: `calendar/${id}`,
-              before: Option.some(diff.before),
-              after: Option.some(diff.after)
-            })
-          )
-        }),
+      changeCalendar: Effect.fn("Calendar.changeCalendar")(function* (id, change) {
+        const found = Arr.findFirst(yield* connected, ({ calendar }) => calendar.id === id)
+        if (Option.isNone(found)) return yield* new Errors.NotFound({ subject: "calendar", id: String(id) })
+        const before = found.value.calendar
+        const after = new CalendarSchema.Calendar({ ...before, ...change })
+        const diff = Global.changed(
+          Global.snapshot(CalendarSchema.Calendar, before),
+          Global.snapshot(CalendarSchema.Calendar, after)
+        )
+        return yield* writes.run(
+          "calendar.calendar.changed",
+          Effect.as(calendars.change(after), {
+            result: after,
+            subject: `calendar/${id}`,
+            before: Option.some(diff.before),
+            after: Option.some(diff.after)
+          })
+        )
+      }),
 
       entries,
 
       events: (window) => Effect.flatMap(spanOf(window), entries).pipe(Effect.map(Arr.map(Event.eventOf))),
 
-      event: (id) =>
-        Effect.gen(function* () {
-          const ref = Event.eventRef(id)
-          const day = { start: Time.pragueMidnight(ref.date), end: Time.pragueMidnight(Time.addDays(ref.date, 1)) }
-          const found = Arr.findFirst(
-            yield* entries(day),
-            (entry) => entry.ref.calendar === ref.calendar && entry.ref.id === ref.id
-          )
-          return Event.eventOf(yield* Errors.orNotFound("event", id)(found))
-        }),
+      event: Effect.fn("Calendar.event")(function* (id) {
+        const ref = Event.eventRef(id)
+        const day = { start: Time.pragueMidnight(ref.date), end: Time.pragueMidnight(Time.addDays(ref.date, 1)) }
+        const found = Arr.findFirst(
+          yield* entries(day),
+          (entry) => entry.ref.calendar === ref.calendar && entry.ref.id === ref.id
+        )
+        return Event.eventOf(yield* Errors.orNotFound("event", id)(found))
+      }),
 
       freeTime: (window, minimum) =>
         Effect.flatMap(spanOf(window), (span) =>
           Effect.map(entries(span), (found) => Busy.freeTime(found, span, minimum))
         ),
 
-      conflicts: (window) =>
-        Effect.gen(function* () {
-          const span = yield* spanOf(window)
-          const state = yield* current
-          const found = yield* entriesOf(state, span)
-          const shownCalendars = Arr.map(yield* listed, ({ calendar }) => calendar)
-          return Busy.conflicts(found, shownCalendars, span)
-        }),
+      conflicts: Effect.fn("Calendar.conflicts")(function* (window) {
+        const span = yield* spanOf(window)
+        const state = yield* current
+        const found = yield* entriesOf(state, span)
+        const shownCalendars = Arr.map(yield* listed, ({ calendar }) => calendar)
+        return Busy.conflicts(found, shownCalendars, span)
+      }),
 
-      workHours: (month, categories, chosen) =>
-        Effect.gen(function* () {
-          const state = yield* current
-          const counted = countedOf(yield* listed, chosen)
-          const found = originals(yield* gathered(state, WorkHours.spanOfMonth(month)), counted).toSorted(byStart)
-          return WorkHours.report(found, month, categories, yield* DateTime.now)
-        }),
+      workHours: Effect.fn("Calendar.workHours")(function* (month, categories, chosen) {
+        const state = yield* current
+        const counted = countedOf(yield* listed, chosen)
+        const found = originals(yield* gathered(state, WorkHours.spanOfMonth(month)), counted).toSorted(byStart)
+        return WorkHours.report(found, month, categories, yield* DateTime.now)
+      }),
 
-      insights: (period, chosen) =>
-        Effect.gen(function* () {
-          const state = yield* current
-          const counted = countedOf(yield* listed, chosen)
-          const found = yield* gathered(state, Insights.spanOfPeriod(period))
-          return Insights.report(originals(found, counted), period, counted, yield* DateTime.now)
-        }),
+      insights: Effect.fn("Calendar.insights")(function* (period, chosen) {
+        const state = yield* current
+        const counted = countedOf(yield* listed, chosen)
+        const found = yield* gathered(state, Insights.spanOfPeriod(period))
+        return Insights.report(originals(found, counted), period, counted, yield* DateTime.now)
+      }),
 
       connected,
 
-      find: (id) =>
-        Effect.gen(function* () {
-          const ref = Event.eventRef(id)
-          const day = { start: Time.pragueMidnight(ref.date), end: Time.pragueMidnight(Time.addDays(ref.date, 1)) }
-          const state = yield* current
-          const all = yield* listed
-          const entry = ref.id.startsWith("block-draft-")
-            ? Arr.findFirst(Arr.map(yield* busy.drafts(day), entryOfBlockDraft), (found) => found.ref.id === ref.id)
-            : yield* Option.match(draftOf(ref.id), {
-                onNone: () =>
-                  Effect.map(read(state, day), (found) =>
-                    Arr.findFirst(
-                      found,
-                      (candidate) =>
-                        candidate.ref.calendar === ref.calendar &&
-                        candidate.ref.id === ref.id &&
-                        candidate.ref.date === ref.date
-                    )
-                  ),
-                onSome: (draft) =>
-                  Effect.map(drafts.byId(draft), (found) =>
-                    Option.filter(
-                      Option.map(found, entryOfDraft),
-                      (candidate) => candidate.ref.calendar === ref.calendar
-                    )
+      find: Effect.fn("Calendar.find")(function* (id) {
+        const ref = Event.eventRef(id)
+        const day = { start: Time.pragueMidnight(ref.date), end: Time.pragueMidnight(Time.addDays(ref.date, 1)) }
+        const state = yield* current
+        const all = yield* listed
+        const entry = ref.id.startsWith("block-draft-")
+          ? Arr.findFirst(Arr.map(yield* busy.drafts(day), entryOfBlockDraft), (found) => found.ref.id === ref.id)
+          : yield* Option.match(draftOf(ref.id), {
+              onNone: () =>
+                Effect.map(read(state, day), (found) =>
+                  Arr.findFirst(
+                    found,
+                    (candidate) =>
+                      candidate.ref.calendar === ref.calendar &&
+                      candidate.ref.id === ref.id &&
+                      candidate.ref.date === ref.date
                   )
-              })
-          const calendar = Arr.findFirst(all, (found) => found.calendar.id === ref.calendar)
-          if (Option.isNone(entry) || Option.isNone(calendar))
-            return yield* new Errors.NotFound({ subject: "event", id })
-          return { calendar: calendar.value, entry: entry.value }
-        }),
+                ),
+              onSome: (draft) =>
+                Effect.map(drafts.byId(draft), (found) =>
+                  Option.filter(Option.map(found, entryOfDraft), (candidate) => candidate.ref.calendar === ref.calendar)
+                )
+            })
+        const calendar = Arr.findFirst(all, (found) => found.calendar.id === ref.calendar)
+        if (Option.isNone(entry) || Option.isNone(calendar)) return yield* new Errors.NotFound({ subject: "event", id })
+        return { calendar: calendar.value, entry: entry.value }
+      }),
 
       wrote: Effect.flatMap(DateTime.now, (now) => Ref.set(lastWrite, Option.some(now)))
     })

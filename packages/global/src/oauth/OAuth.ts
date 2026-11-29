@@ -237,42 +237,39 @@ const make = (provider: Provider) =>
         return url
       }),
 
-      complete: (state, code) =>
-        Effect.gen(function* () {
-          const taken = yield* tokens.takeAttempt(state)
-          const now = yield* DateTime.now
-          const attempt = Option.getOrUndefined(taken)
-          if (attempt === undefined || DateTime.isLessThan(DateTime.makeUnsafe(attempt.expires), now))
-            return yield* refuse(
-              "attempt",
-              `This sign-in to ${signIn} is not one ras started, or it took longer than ten minutes.`,
-              `Start connecting ${label} again.`
-            )
-          const answer = yield* redeem({
-            grant_type: "authorization_code",
-            code,
-            redirect_uri: redirect,
-            code_verifier: attempt.verifier
-          })
-          if (answer.refresh_token === undefined)
-            return yield* Effect.fail(
-              failed(`${signIn} granted no refresh token, so ras could not keep the connection.`)
-            )
-          const next = yield* columns(answer, answer.refresh_token)
-          const connection = new Connection({
-            account: accountOf(answer.id_token, label),
-            connected: Time.toPragueLocal(now)
-          })
-          return yield* writes.run(
-            `global.${provider.name}.connected`,
-            Effect.as(tokens.connect(connection.account, next, DateTime.formatIso(now)), {
-              result: connection,
-              subject: provider.name,
-              before: Option.none(),
-              after: Option.some({ account: connection.account })
-            })
+      complete: Effect.fn(`${provider.name}.complete`)(function* (state: string, code: string) {
+        const taken = yield* tokens.takeAttempt(state)
+        const now = yield* DateTime.now
+        const attempt = Option.getOrUndefined(taken)
+        if (attempt === undefined || DateTime.isLessThan(DateTime.makeUnsafe(attempt.expires), now))
+          return yield* refuse(
+            "attempt",
+            `This sign-in to ${signIn} is not one ras started, or it took longer than ten minutes.`,
+            `Start connecting ${label} again.`
           )
-        }),
+        const answer = yield* redeem({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirect,
+          code_verifier: attempt.verifier
+        })
+        if (answer.refresh_token === undefined)
+          return yield* Effect.fail(failed(`${signIn} granted no refresh token, so ras could not keep the connection.`))
+        const next = yield* columns(answer, answer.refresh_token)
+        const connection = new Connection({
+          account: accountOf(answer.id_token, label),
+          connected: Time.toPragueLocal(now)
+        })
+        return yield* writes.run(
+          `global.${provider.name}.connected`,
+          Effect.as(tokens.connect(connection.account, next, DateTime.formatIso(now)), {
+            result: connection,
+            subject: provider.name,
+            before: Option.none(),
+            after: Option.some({ account: connection.account })
+          })
+        )
+      }),
 
       connection: Effect.map(tokens.tokens, (row) =>
         Option.map(

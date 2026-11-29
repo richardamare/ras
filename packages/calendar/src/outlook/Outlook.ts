@@ -155,27 +155,22 @@ export const make = Effect.gen(function* () {
         )
       ),
     cancel: (event) => Effect.asVoid(send(HttpClientRequest.delete(`/me/events/${encodeURIComponent(event)}`))),
-    occurrence: (series, start) =>
-      Effect.gen(function* () {
-        const day = Time.PragueDate.make(start.slice(0, 10))
-        const query = new URLSearchParams({
-          startDateTime: `${day}T00:00:00`,
-          endDateTime: `${Time.addDays(day, 1)}T00:00:00`,
-          $select: "id,start"
-        })
-        const response = yield* send(
-          HttpClientRequest.get(`/me/events/${encodeURIComponent(series)}/instances?${query}`)
-        )
-        const instances = yield* HttpClientResponse.schemaBodyJson(Instances)(response).pipe(
-          Effect.mapError(() => failed("Outlook answered with something ras cannot read."))
-        )
-        const found = instances.value.find((instance) => instance.start.dateTime.startsWith(start))
-        return found === undefined
-          ? yield* Effect.fail(
-              failed("Outlook has no occurrence of the series at that time. Search the calendar again.")
-            )
-          : found.id
+    occurrence: Effect.fn("Outlook.occurrence")(function* (series, start) {
+      const day = Time.PragueDate.make(start.slice(0, 10))
+      const query = new URLSearchParams({
+        startDateTime: `${day}T00:00:00`,
+        endDateTime: `${Time.addDays(day, 1)}T00:00:00`,
+        $select: "id,start"
       })
+      const response = yield* send(HttpClientRequest.get(`/me/events/${encodeURIComponent(series)}/instances?${query}`))
+      const instances = yield* HttpClientResponse.schemaBodyJson(Instances)(response).pipe(
+        Effect.mapError(() => failed("Outlook answered with something ras cannot read."))
+      )
+      const found = instances.value.find((instance) => instance.start.dateTime.startsWith(start))
+      return found === undefined
+        ? yield* Effect.fail(failed("Outlook has no occurrence of the series at that time. Search the calendar again."))
+        : found.id
+    })
   })
 })
 
