@@ -5,6 +5,6 @@ import * as InsightsPage from "@/features/insights/components/insights-page"
 import * as Url from "@/features/insights/lib/url"
 
 export const Route = ReactRouter.createFileRoute("/_shell/insights")({
-  validateSearch: Nuqs.createStandardSchemaV1(Url.periodParams, { partialOutput: true }),
+  validateSearch: Nuqs.createStandardSchemaV1(Url.pageParams, { partialOutput: true }),
   component: InsightsPage.InsightsPage
 })

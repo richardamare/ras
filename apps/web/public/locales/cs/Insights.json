@@ -23,8 +23,6 @@
   "noneChosen": "Není zaškrtnutý žádný kalendář. Zaškrtněte kalendáře, jejichž čas chcete vidět.",
   "taken": "Odpracováno",
   "planned": "Ještě naplánováno",
-  "weekBefore": "Předchozí týden",
-  "thisWeek": "Tento týden",
   "parts": {
     "week": "Dny",
     "month": "Týdny",
@@ -37,12 +35,51 @@
   "untitled": "(bez názvu)",
   "perCalendar": "Podle kalendáře",
   "nothing": "V tomto období nic není.",
-  "unanswered": {
-    "title": "Pozvánky, na které jste neodpověděli",
-    "hint": "Počítají se do odpracovaného času. Odpovězte na ně na stránce kalendáře."
+  "view": {
+    "label": "Zobrazení",
+    "report": "Souhrn",
+    "timesheet": "Výkaz"
   },
-  "unconfirmed": {
-    "title": "Nepotvrzené koncepty",
-    "hint": "Minulé koncepty se nepočítají do žádného součtu. Potvrďte je nebo zahoďte na stránce kalendáře."
+  "chart": {
+    "title": {
+      "week": "Po dnech",
+      "month": "Po týdnech",
+      "quarter": "Po měsících"
+    },
+    "legend": "Kalendáře",
+    "stillPlanned": "Ještě naplánováno",
+    "taken": "{{calendar}}: {{time}} odpracováno",
+    "planned": "{{calendar}}: {{time}} ještě naplánováno"
+  },
+  "looseEnds": {
+    "title": "Nedodělky",
+    "unanswered": {
+      "title": "Pozvánky, na které jste neodpověděli",
+      "hint": "Počítají se do odpracovaného času. Odpovězte na ně v kalendáři."
+    },
+    "drafts": {
+      "title": "Nepotvrzené koncepty",
+      "hint": "Minulé koncepty se nepočítají do žádného součtu. Potvrďte je nebo zahoďte v kalendáři."
+    },
+    "overdue": {
+      "title": "Úkoly po termínu",
+      "deadline": "termín {{date}}"
+    },
+    "overEstimate": {
+      "title": "Úkoly nad odhadem",
+      "spent": "{{spent}} z {{estimate}}"
+    }
+  },
+  "timesheet": {
+    "hint": "Vybledlý čas je ještě naplánovaný. Kopíruje se odpracovaný čas.",
+    "total": "Celkem",
+    "meetings": "Schůzky",
+    "format": {
+      "label": "Hodiny jako",
+      "clock": "h:mm",
+      "decimal": "Desetinně"
+    },
+    "copy": "Kopírovat do tabulky",
+    "copied": "Zkopírováno"
   }
 }
