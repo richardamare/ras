@@ -88,14 +88,13 @@ export class Drafts extends Context.Service<
       })
 
       return Drafts.of({
-        confirm: (selection) =>
-          Effect.gen(function* () {
-            const outcomes = yield* Effect.forEach(yield* chosen(yield* pending, selection), outcome)
-            return new Confirmation.DraftsConfirmed({
-              confirmed: outcomes.filter((each) => each.refusal === null),
-              refused: outcomes.filter((each) => each.refusal !== null)
-            })
-          }),
+        confirm: Effect.fn("Drafts.confirm")(function* (selection) {
+          const outcomes = yield* Effect.forEach(yield* chosen(yield* pending, selection), outcome)
+          return new Confirmation.DraftsConfirmed({
+            confirmed: outcomes.filter((each) => each.refusal === null),
+            refused: outcomes.filter((each) => each.refusal !== null)
+          })
+        }),
 
         discard: Effect.gen(function* () {
           const eventDrafts = yield* events.discardDrafts

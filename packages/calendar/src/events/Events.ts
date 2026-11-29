@@ -234,27 +234,26 @@ export class Events extends Context.Service<
         )
 
       /** The calendar a new event goes to: the one named, or the one writable calendar there is. */
-      const target = (named: Calendar.CalendarId | undefined) =>
-        Effect.gen(function* () {
-          const all = yield* calendar.connected
-          if (named !== undefined) {
-            const found = Arr.findFirst(all, (entry) => entry.calendar.id === named)
-            return yield* Errors.orNotFound("calendar", String(named))(found)
-          }
-          const writable = all.filter((entry) => entry.calendar.enabled && entry.calendar.writable)
-          if (writable.length === 1) return writable[0]!
-          return yield* writable.length === 0
-            ? refuse(
-                "calendar.none",
-                "No calendar of an account connected to ras is on, so ras has nowhere to write the event.",
-                "Connect Outlook or Google under Settings, Connections, or turn one of its calendars on."
-              )
-            : refuse(
-                "calendar.choose",
-                `More than one calendar takes events: ${writable.map((entry) => `"${entry.calendar.name}"`).join(", ")}.`,
-                "Name the calendar the event goes in."
-              )
-        })
+      const target = Effect.fn("Events.target")(function* (named: Calendar.CalendarId | undefined) {
+        const all = yield* calendar.connected
+        if (named !== undefined) {
+          const found = Arr.findFirst(all, (entry) => entry.calendar.id === named)
+          return yield* Errors.orNotFound("calendar", String(named))(found)
+        }
+        const writable = all.filter((entry) => entry.calendar.enabled && entry.calendar.writable)
+        if (writable.length === 1) return writable[0]!
+        return yield* writable.length === 0
+          ? refuse(
+              "calendar.none",
+              "No calendar of an account connected to ras is on, so ras has nowhere to write the event.",
+              "Connect Outlook or Google under Settings, Connections, or turn one of its calendars on."
+            )
+          : refuse(
+              "calendar.choose",
+              `More than one calendar takes events: ${writable.map((entry) => `"${entry.calendar.name}"`).join(", ")}.`,
+              "Name the calendar the event goes in."
+            )
+      })
 
       /** The writer of the calendar's account; one whose account is not connected to ras takes no write. */
       const writerOf = (connected: CalendarRepository.Connected) =>
@@ -316,166 +315,161 @@ export class Events extends Context.Service<
       const storedDraft = (id: Event.DraftId) => Effect.flatMap(drafts.byId(id), Errors.orNotFound("draft", id))
 
       return Events.of({
-        create: (input) =>
-          Effect.gen(function* () {
-            const when = yield* whenOf(input)
-            if (input.draft === true && input.repeat !== undefined)
-              return yield* invalid("A repeating event cannot be a draft. Create it without repeat, or not as a draft.")
-            const recurrence =
-              input.repeat === undefined ? undefined : yield* Recurrence.of(firstDayOf(when), input.repeat)
-            const chosen = yield* target(input.calendar)
-            yield* refusedBy({ _tag: "Create", calendar: chosen.calendar })
-            if (input.draft !== true) return yield* write(chosen, input, when, recurrence, crypto.randomUUID())
-            const draft = yield* saveDraft(
-              "calendar.draft.created",
-              {
-                id: yield* Id.generate(Event.DraftId),
-                calendar: chosen.calendar.id,
-                title: input.title,
-                span: yield* spanOfWhen(when),
-                allDay: when._tag === "AllDay",
-                location: Option.fromUndefinedOr(input.location),
-                notes: Option.fromUndefinedOr(input.notes),
-                showAs: Option.fromUndefinedOr(input.showAs),
-                refusal: Option.none()
-              },
-              Option.none()
-            )
-            return createdOf(chosen.calendar.id, input.title, when, false, null, draft.id)
-          }),
+        create: Effect.fn("Events.create")(function* (input) {
+          const when = yield* whenOf(input)
+          if (input.draft === true && input.repeat !== undefined)
+            return yield* invalid("A repeating event cannot be a draft. Create it without repeat, or not as a draft.")
+          const recurrence =
+            input.repeat === undefined ? undefined : yield* Recurrence.of(firstDayOf(when), input.repeat)
+          const chosen = yield* target(input.calendar)
+          yield* refusedBy({ _tag: "Create", calendar: chosen.calendar })
+          if (input.draft !== true) return yield* write(chosen, input, when, recurrence, crypto.randomUUID())
+          const draft = yield* saveDraft(
+            "calendar.draft.created",
+            {
+              id: yield* Id.generate(Event.DraftId),
+              calendar: chosen.calendar.id,
+              title: input.title,
+              span: yield* spanOfWhen(when),
+              allDay: when._tag === "AllDay",
+              location: Option.fromUndefinedOr(input.location),
+              notes: Option.fromUndefinedOr(input.notes),
+              showAs: Option.fromUndefinedOr(input.showAs),
+              refusal: Option.none()
+            },
+            Option.none()
+          )
+          return createdOf(chosen.calendar.id, input.title, when, false, null, draft.id)
+        }),
 
-        change: (id, change) =>
-          Effect.gen(function* () {
-            if (Object.keys(change).length === 0)
-              return yield* invalid("Nothing to change. Give a title, a time, a location, notes or show-as.")
-            const found = yield* calendar.find(id)
-            yield* refusedBy({ _tag: "Change", calendar: found.calendar.calendar, event: found.entry })
-            const when = yield* changedWhen(whenOfEntry(found.entry), change)
-            const before = Event.eventOf(found.entry)
-            if (found.entry.draft !== undefined) {
-              const stored = yield* storedDraft(found.entry.draft.id)
-              return yield* saveDraft(
-                "calendar.draft.changed",
-                {
-                  ...stored,
-                  title: change.title ?? stored.title,
-                  span: yield* Option.match(when, { onNone: () => Effect.succeed(stored.span), onSome: spanOfWhen }),
-                  location: change.location === undefined ? stored.location : Option.some(change.location),
-                  notes: change.notes === undefined ? stored.notes : Option.some(change.notes),
-                  showAs: change.showAs === undefined ? stored.showAs : Option.some(change.showAs)
-                },
-                Option.some(before)
-              )
-            }
-            yield* Effect.flatMap(writerOf(found.calendar), (writer) =>
-              writer.change(
-                found.calendar.source,
-                { _tag: "Read", entry: found.entry },
-                {
-                  title: change.title,
-                  notes: change.notes,
-                  location: change.location,
-                  showAs: change.showAs,
-                  when: Option.getOrUndefined(when)
-                }
-              )
-            )
-            const after = new Event.Event({
-              ...before,
-              ...Option.match(when, { onNone: () => ({}), onSome: viewOf }),
-              title: change.title ?? before.title,
-              location: change.location ?? before.location,
-              notes: change.notes ?? before.notes,
-              showAs: change.showAs ?? before.showAs
-            })
-            const diff = Global.changed(Global.snapshot(Event.Event, before), Global.snapshot(Event.Event, after))
-            yield* calendar.wrote
-            return yield* audit("calendar.event.changed", `event/${id}`, after, diff.before, diff.after)
-          }),
-
-        cancel: (id) =>
-          Effect.gen(function* () {
-            const found = yield* calendar.find(id)
-            yield* refusedBy({ _tag: "Cancel", calendar: found.calendar.calendar, event: found.entry })
-            const before = Global.snapshot(Event.Event, Event.eventOf(found.entry))
-            if (found.entry.draft !== undefined) {
-              const draft = found.entry.draft.id
-              return yield* writes.run(
-                "calendar.draft.discarded",
-                Effect.as(drafts.delete(draft), {
-                  result: undefined,
-                  subject: `draft/${draft}`,
-                  before: Option.some(before),
-                  after: Option.none()
-                })
-              )
-            }
-            yield* Effect.flatMap(writerOf(found.calendar), (writer) =>
-              writer.cancel(found.calendar.source, { _tag: "Read", entry: found.entry })
-            )
-            yield* calendar.wrote
-            yield* audit("calendar.event.cancelled", `event/${id}`, undefined, before, null)
-          }),
-
-        reply: (id, reply) =>
-          Effect.gen(function* () {
-            const found = yield* calendar.find(id)
-            yield* refusedBy({ _tag: "Reply", calendar: found.calendar.calendar, event: found.entry })
-            yield* reclaim.reply(found.entry.ref.calendar, found.entry.ref.id, reply)
-            yield* calendar.wrote
-            yield* audit(
-              "calendar.event.replied",
-              `event/${id}`,
-              undefined,
-              { rsvp: found.entry.rsvp },
-              { rsvp: rsvpOf[reply] }
-            )
-          }),
-
-        confirm: (id) =>
-          Effect.gen(function* () {
-            const found = yield* calendar.find(id)
-            if (Option.isSome(Event.blockOf(found.entry)))
-              return yield* refuse(
-                "event.block",
-                `"${found.entry.title}" is a work block's draft, which is confirmed with its block.`,
-                "Confirm it with confirm_drafts."
-              )
-            if (found.entry.draft === undefined)
-              return yield* refuse(
-                "event.not-draft",
-                `"${found.entry.title}" is not a draft, so there is nothing to confirm.`,
-                "Change it with change_event instead."
-              )
+        change: Effect.fn("Events.change")(function* (id, change) {
+          if (Object.keys(change).length === 0)
+            return yield* invalid("Nothing to change. Give a title, a time, a location, notes or show-as.")
+          const found = yield* calendar.find(id)
+          yield* refusedBy({ _tag: "Change", calendar: found.calendar.calendar, event: found.entry })
+          const when = yield* changedWhen(whenOfEntry(found.entry), change)
+          const before = Event.eventOf(found.entry)
+          if (found.entry.draft !== undefined) {
             const stored = yield* storedDraft(found.entry.draft.id)
-            const fields = {
-              title: stored.title,
-              location: Option.getOrUndefined(stored.location),
-              notes: Option.getOrUndefined(stored.notes),
-              showAs: Option.getOrUndefined(stored.showAs)
-            }
-            const written = yield* refusedBy({ _tag: "Create", calendar: found.calendar.calendar }).pipe(
-              Effect.andThen(write(found.calendar, fields, whenOfEntry(found.entry), undefined, stored.id)),
-              Effect.tapError((error) =>
-                error._tag === "Refused" || error._tag === "SourceFailed"
-                  ? saveDraft(
-                      "calendar.draft.refused",
-                      { ...stored, refusal: Option.some(error.message) },
-                      Option.some(Event.eventOf(found.entry))
-                    )
-                  : Effect.void
-              )
+            return yield* saveDraft(
+              "calendar.draft.changed",
+              {
+                ...stored,
+                title: change.title ?? stored.title,
+                span: yield* Option.match(when, { onNone: () => Effect.succeed(stored.span), onSome: spanOfWhen }),
+                location: change.location === undefined ? stored.location : Option.some(change.location),
+                notes: change.notes === undefined ? stored.notes : Option.some(change.notes),
+                showAs: change.showAs === undefined ? stored.showAs : Option.some(change.showAs)
+              },
+              Option.some(before)
             )
+          }
+          yield* Effect.flatMap(writerOf(found.calendar), (writer) =>
+            writer.change(
+              found.calendar.source,
+              { _tag: "Read", entry: found.entry },
+              {
+                title: change.title,
+                notes: change.notes,
+                location: change.location,
+                showAs: change.showAs,
+                when: Option.getOrUndefined(when)
+              }
+            )
+          )
+          const after = new Event.Event({
+            ...before,
+            ...Option.match(when, { onNone: () => ({}), onSome: viewOf }),
+            title: change.title ?? before.title,
+            location: change.location ?? before.location,
+            notes: change.notes ?? before.notes,
+            showAs: change.showAs ?? before.showAs
+          })
+          const diff = Global.changed(Global.snapshot(Event.Event, before), Global.snapshot(Event.Event, after))
+          yield* calendar.wrote
+          return yield* audit("calendar.event.changed", `event/${id}`, after, diff.before, diff.after)
+        }),
+
+        cancel: Effect.fn("Events.cancel")(function* (id) {
+          const found = yield* calendar.find(id)
+          yield* refusedBy({ _tag: "Cancel", calendar: found.calendar.calendar, event: found.entry })
+          const before = Global.snapshot(Event.Event, Event.eventOf(found.entry))
+          if (found.entry.draft !== undefined) {
+            const draft = found.entry.draft.id
             return yield* writes.run(
-              "calendar.draft.confirmed",
-              Effect.as(drafts.delete(stored.id), {
-                result: written,
-                subject: `draft/${stored.id}`,
-                before: Option.some(Global.snapshot(Event.Event, Event.eventOf(found.entry))),
+              "calendar.draft.discarded",
+              Effect.as(drafts.delete(draft), {
+                result: undefined,
+                subject: `draft/${draft}`,
+                before: Option.some(before),
                 after: Option.none()
               })
             )
-          }).pipe(one.withPermit),
+          }
+          yield* Effect.flatMap(writerOf(found.calendar), (writer) =>
+            writer.cancel(found.calendar.source, { _tag: "Read", entry: found.entry })
+          )
+          yield* calendar.wrote
+          yield* audit("calendar.event.cancelled", `event/${id}`, undefined, before, null)
+        }),
+
+        reply: Effect.fn("Events.reply")(function* (id, reply) {
+          const found = yield* calendar.find(id)
+          yield* refusedBy({ _tag: "Reply", calendar: found.calendar.calendar, event: found.entry })
+          yield* reclaim.reply(found.entry.ref.calendar, found.entry.ref.id, reply)
+          yield* calendar.wrote
+          yield* audit(
+            "calendar.event.replied",
+            `event/${id}`,
+            undefined,
+            { rsvp: found.entry.rsvp },
+            { rsvp: rsvpOf[reply] }
+          )
+        }),
+
+        confirm: Effect.fn("Events.confirm")(function* (id) {
+          const found = yield* calendar.find(id)
+          if (Option.isSome(Event.blockOf(found.entry)))
+            return yield* refuse(
+              "event.block",
+              `"${found.entry.title}" is a work block's draft, which is confirmed with its block.`,
+              "Confirm it with confirm_drafts."
+            )
+          if (found.entry.draft === undefined)
+            return yield* refuse(
+              "event.not-draft",
+              `"${found.entry.title}" is not a draft, so there is nothing to confirm.`,
+              "Change it with change_event instead."
+            )
+          const stored = yield* storedDraft(found.entry.draft.id)
+          const fields = {
+            title: stored.title,
+            location: Option.getOrUndefined(stored.location),
+            notes: Option.getOrUndefined(stored.notes),
+            showAs: Option.getOrUndefined(stored.showAs)
+          }
+          const written = yield* refusedBy({ _tag: "Create", calendar: found.calendar.calendar }).pipe(
+            Effect.andThen(write(found.calendar, fields, whenOfEntry(found.entry), undefined, stored.id)),
+            Effect.tapError((error) =>
+              error._tag === "Refused" || error._tag === "SourceFailed"
+                ? saveDraft(
+                    "calendar.draft.refused",
+                    { ...stored, refusal: Option.some(error.message) },
+                    Option.some(Event.eventOf(found.entry))
+                  )
+                : Effect.void
+            )
+          )
+          return yield* writes.run(
+            "calendar.draft.confirmed",
+            Effect.as(drafts.delete(stored.id), {
+              result: written,
+              subject: `draft/${stored.id}`,
+              before: Option.some(Global.snapshot(Event.Event, Event.eventOf(found.entry))),
+              after: Option.none()
+            })
+          )
+        }, one.withPermit),
 
         drafts: Effect.map(drafts.all, (found) => found.map((draft) => Event.eventOf(Calendars.entryOfDraft(draft)))),
 
@@ -493,32 +487,29 @@ export class Events extends Context.Service<
           )
         }),
 
-        placeBlock: (id, block) =>
-          Effect.gen(function* () {
-            const chosen = yield* placed(id)
-            yield* refusedBy({ _tag: "Create", calendar: chosen.calendar })
-            yield* reachable(chosen)
-            const writer = yield* writerOf(chosen)
-            const created = yield* writer.create(chosen.source, { ...blockWrite(block), key: block.id })
-            yield* calendar.wrote
-            return created.id
-          }),
+        placeBlock: Effect.fn("Events.placeBlock")(function* (id, block) {
+          const chosen = yield* placed(id)
+          yield* refusedBy({ _tag: "Create", calendar: chosen.calendar })
+          yield* reachable(chosen)
+          const writer = yield* writerOf(chosen)
+          const created = yield* writer.create(chosen.source, { ...blockWrite(block), key: block.id })
+          yield* calendar.wrote
+          return created.id
+        }),
 
-        moveBlock: (id, event, block) =>
-          Effect.gen(function* () {
-            const chosen = yield* placed(id)
-            const writer = yield* writerOf(chosen)
-            yield* writer.change(chosen.source, { _tag: "Placed", id: event }, blockWrite(block))
-            yield* calendar.wrote
-          }),
+        moveBlock: Effect.fn("Events.moveBlock")(function* (id, event, block) {
+          const chosen = yield* placed(id)
+          const writer = yield* writerOf(chosen)
+          yield* writer.change(chosen.source, { _tag: "Placed", id: event }, blockWrite(block))
+          yield* calendar.wrote
+        }),
 
-        removeBlock: (id, event) =>
-          Effect.gen(function* () {
-            const chosen = yield* placed(id)
-            const writer = yield* writerOf(chosen)
-            yield* writer.cancel(chosen.source, { _tag: "Placed", id: event })
-            yield* calendar.wrote
-          })
+        removeBlock: Effect.fn("Events.removeBlock")(function* (id, event) {
+          const chosen = yield* placed(id)
+          const writer = yield* writerOf(chosen)
+          yield* writer.cancel(chosen.source, { _tag: "Placed", id: event })
+          yield* calendar.wrote
+        })
       })
     })
   )

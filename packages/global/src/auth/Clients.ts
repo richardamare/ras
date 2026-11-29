@@ -28,23 +28,22 @@ export class Clients extends Context.Service<
 
       return Clients.of({
         list,
-        revoke: (id) =>
-          Effect.gen(function* () {
-            const found = (yield* list).find((client) => client.id === id)
-            if (found === undefined) return yield* new Errors.NotFound({ subject: "client", id })
-            const at = DateTime.formatIso(yield* DateTime.now)
-            yield* writes.run(
-              "global.client.revoked",
-              clients.revoke(id, at).pipe(
-                Effect.as({
-                  result: undefined,
-                  subject: `client/${id}`,
-                  before: Option.some({ name: found.name, scopes: found.scopes }),
-                  after: Option.none()
-                })
-              )
+        revoke: Effect.fn("Clients.revoke")(function* (id) {
+          const found = (yield* list).find((client) => client.id === id)
+          if (found === undefined) return yield* new Errors.NotFound({ subject: "client", id })
+          const at = DateTime.formatIso(yield* DateTime.now)
+          yield* writes.run(
+            "global.client.revoked",
+            clients.revoke(id, at).pipe(
+              Effect.as({
+                result: undefined,
+                subject: `client/${id}`,
+                before: Option.some({ name: found.name, scopes: found.scopes }),
+                after: Option.none()
+              })
             )
-          })
+          )
+        })
       })
     })
   ).pipe(Layer.provide(OAuthClientRepository.OAuthClientRepository.layer))

@@ -55,46 +55,44 @@ export class Agents extends Context.Service<
 
       return Agents.of({
         list: agents.all,
-        add: (slug, name) =>
-          Effect.gen(function* () {
-            if (Option.isSome(yield* agents.bySlug(slug))) {
-              return yield* new Errors.Refused({
-                code: "global.agent.exists",
-                reason: `The agent ${slug} exists.`,
-                instead: "Pick another slug."
+        add: Effect.fn("Agents.add")(function* (slug, name) {
+          if (Option.isSome(yield* agents.bySlug(slug))) {
+            return yield* new Errors.Refused({
+              code: "global.agent.exists",
+              reason: `The agent ${slug} exists.`,
+              instead: "Pick another slug."
+            })
+          }
+          const agent = new Agent.Agent({ slug, name, archived: false })
+          return yield* writes.run(
+            "global.agent.added",
+            agents.insert(agent).pipe(
+              Effect.as({
+                result: agent,
+                subject: `agent/${slug}`,
+                before: Option.none(),
+                after: Option.some({ slug, name })
               })
-            }
-            const agent = new Agent.Agent({ slug, name, archived: false })
-            return yield* writes.run(
-              "global.agent.added",
-              agents.insert(agent).pipe(
-                Effect.as({
-                  result: agent,
-                  subject: `agent/${slug}`,
-                  before: Option.none(),
-                  after: Option.some({ slug, name })
-                })
-              )
             )
-          }),
-        archive: (slug) =>
-          Effect.gen(function* () {
-            const found = yield* agents.bySlug(slug)
-            if (Option.isNone(found)) return yield* new Errors.NotFound({ subject: "agent", id: slug })
-            if (found.value.archived) return found.value
-            const at = DateTime.formatIso(yield* DateTime.now)
-            return yield* writes.run(
-              "global.agent.archived",
-              agents.archive(slug, at).pipe(
-                Effect.as({
-                  result: new Agent.Agent({ ...found.value, archived: true }),
-                  subject: `agent/${slug}`,
-                  before: Option.some({ archived: false }),
-                  after: Option.some({ archived: true })
-                })
-              )
+          )
+        }),
+        archive: Effect.fn("Agents.archive")(function* (slug) {
+          const found = yield* agents.bySlug(slug)
+          if (Option.isNone(found)) return yield* new Errors.NotFound({ subject: "agent", id: slug })
+          if (found.value.archived) return found.value
+          const at = DateTime.formatIso(yield* DateTime.now)
+          return yield* writes.run(
+            "global.agent.archived",
+            agents.archive(slug, at).pipe(
+              Effect.as({
+                result: new Agent.Agent({ ...found.value, archived: true }),
+                subject: `agent/${slug}`,
+                before: Option.some({ archived: false }),
+                after: Option.some({ archived: true })
+              })
             )
-          }),
+          )
+        }),
         active
       })
     })

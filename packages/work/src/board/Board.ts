@@ -80,17 +80,16 @@ export class Board extends Context.Service<
       const project = (id: string) => projects.byId(id).pipe(Effect.flatMap(Errors.orNotFound("project", id)))
       const stored = (id: string) => tasks.byId(id).pipe(Effect.flatMap(Errors.orNotFound("task", id)))
 
-      const task = (id: Task.TaskId) =>
-        Effect.gen(function* () {
-          const { summary, body } = yield* stored(id)
-          return new Task.Task({
-            ...summary,
-            spent: Blocks.spent(yield* storedBlocks.ofTask(id), yield* DateTime.now),
-            body,
-            comments: yield* tasks.comments(id),
-            links: yield* tasks.links(id)
-          })
+      const task = Effect.fn("Board.task")(function* (id: Task.TaskId) {
+        const { summary, body } = yield* stored(id)
+        return new Task.Task({
+          ...summary,
+          spent: Blocks.spent(yield* storedBlocks.ofTask(id), yield* DateTime.now),
+          body,
+          comments: yield* tasks.comments(id),
+          links: yield* tasks.links(id)
         })
+      })
 
       /** A space work can go into: it exists and is not archived. */
       const open = (id: string) =>
@@ -101,18 +100,17 @@ export class Board extends Context.Service<
         )
 
       /** A calendar work blocks can go to: connected, on, and writable. */
-      const personal = (id: Calendar.CalendarId) =>
-        Effect.gen(function* () {
-          const found = (yield* calendar.calendars(true)).find((entry) => entry.id === id)
-          if (found === undefined) return yield* new Errors.NotFound({ subject: "calendar", id: String(id) })
-          if (!found.writable || !found.enabled)
-            return yield* refuse(
-              "work.space.calendar",
-              `"${found.name}" is ${found.enabled ? "not in an Outlook or Google account connected to ras" : "turned off"}, and work blocks go only to a calendar ras writes.`,
-              "Choose a calendar of a connected Outlook or Google account that is on."
-            )
-          return found
-        })
+      const personal = Effect.fn("Board.personal")(function* (id: Calendar.CalendarId) {
+        const found = (yield* calendar.calendars(true)).find((entry) => entry.id === id)
+        if (found === undefined) return yield* new Errors.NotFound({ subject: "calendar", id: String(id) })
+        if (!found.writable || !found.enabled)
+          return yield* refuse(
+            "work.space.calendar",
+            `"${found.name}" is ${found.enabled ? "not in an Outlook or Google account connected to ras" : "turned off"}, and work blocks go only to a calendar ras writes.`,
+            "Choose a calendar of a connected Outlook or Google account that is on."
+          )
+        return found
+      })
 
       const assignable = (person: Task.Person) =>
         person === "owner" ? Effect.void : Effect.asVoid(agents.active(person))
@@ -134,286 +132,268 @@ export class Board extends Context.Service<
           }))
         )
 
-      const changeTask = (id: Task.TaskId, change: Task.TaskChange) =>
-        Effect.gen(function* () {
-          const author = yield* speaker
-          const { summary, body } = yield* stored(id)
-          if (change.body !== undefined && change.body !== body && author !== "owner") {
-            return yield* refuse(
-              "work.task.body",
-              "The task's body is the owner's brief, so an agent does not change it.",
-              "Write progress, questions and results with comment_task, or in `comment`."
-            )
-          }
-          const status = change.status ?? summary.status
-          if (status !== summary.status && Task.explained.includes(status) && change.comment === undefined) {
-            return yield* refuse(
-              "work.task.comment",
-              `A move to ${status} needs a comment in the same call.`,
-              status === "blocked" ? "Say in `comment` what is needed." : "Say in `comment` what to check."
-            )
-          }
-          if (change.assignee !== undefined) yield* assignable(change.assignee)
-          const inProject =
-            change.project === undefined
-              ? Option.none<Project.Project>()
-              : change.project === null
-                ? Option.none<Project.Project>()
-                : Option.some(yield* project(change.project))
-          const home = Option.isSome(inProject)
-            ? inProject.value.space
-            : change.space === undefined
-              ? summary.space
-              : (yield* open(change.space)).id
-          const at = yield* now
-          const after: TaskRepository.TaskColumns = {
-            title: change.title ?? summary.title,
-            body: change.body ?? body,
-            status,
-            assignee: change.assignee ?? summary.assignee,
-            priority: change.priority ?? summary.priority,
-            deadline: change.deadline === undefined ? summary.deadline : change.deadline,
-            estimate: change.estimate === undefined ? summary.estimate : change.estimate,
-            project: change.project === undefined ? summary.project : change.project,
-            space: home
-          }
-          if (status === "done" && summary.status !== "done") yield* blocks.release(id)
-          const diff = Global.changed(columns(summary, body), after)
-          const write = Effect.gen(function* () {
-            yield* tasks.update(id, after, at)
-            if (change.comment !== undefined) {
-              const comment = { id: yield* Id.generate(Task.CommentId), author, at, text: change.comment }
-              yield* tasks.addComment(id, comment)
-            }
-          })
-          yield* run(
-            status !== summary.status ? `work.task.${status === "done" ? "closed" : "moved"}` : "work.task.changed",
-            `task/${id}`,
-            Option.some(diff.before),
-            write,
-            () => Option.some(change.comment === undefined ? diff.after : { ...diff.after, comment: change.comment })
+      const changeTask = Effect.fn("Board.changeTask")(function* (id: Task.TaskId, change: Task.TaskChange) {
+        const author = yield* speaker
+        const { summary, body } = yield* stored(id)
+        if (change.body !== undefined && change.body !== body && author !== "owner") {
+          return yield* refuse(
+            "work.task.body",
+            "The task's body is the owner's brief, so an agent does not change it.",
+            "Write progress, questions and results with comment_task, or in `comment`."
           )
-          return yield* task(id)
+        }
+        const status = change.status ?? summary.status
+        if (status !== summary.status && Task.explained.includes(status) && change.comment === undefined) {
+          return yield* refuse(
+            "work.task.comment",
+            `A move to ${status} needs a comment in the same call.`,
+            status === "blocked" ? "Say in `comment` what is needed." : "Say in `comment` what to check."
+          )
+        }
+        if (change.assignee !== undefined) yield* assignable(change.assignee)
+        const inProject =
+          change.project === undefined
+            ? Option.none<Project.Project>()
+            : change.project === null
+              ? Option.none<Project.Project>()
+              : Option.some(yield* project(change.project))
+        const home = Option.isSome(inProject)
+          ? inProject.value.space
+          : change.space === undefined
+            ? summary.space
+            : (yield* open(change.space)).id
+        const at = yield* now
+        const after: TaskRepository.TaskColumns = {
+          title: change.title ?? summary.title,
+          body: change.body ?? body,
+          status,
+          assignee: change.assignee ?? summary.assignee,
+          priority: change.priority ?? summary.priority,
+          deadline: change.deadline === undefined ? summary.deadline : change.deadline,
+          estimate: change.estimate === undefined ? summary.estimate : change.estimate,
+          project: change.project === undefined ? summary.project : change.project,
+          space: home
+        }
+        if (status === "done" && summary.status !== "done") yield* blocks.release(id)
+        const diff = Global.changed(columns(summary, body), after)
+        const write = Effect.gen(function* () {
+          yield* tasks.update(id, after, at)
+          if (change.comment !== undefined) {
+            const comment = { id: yield* Id.generate(Task.CommentId), author, at, text: change.comment }
+            yield* tasks.addComment(id, comment)
+          }
         })
+        yield* run(
+          status !== summary.status ? `work.task.${status === "done" ? "closed" : "moved"}` : "work.task.changed",
+          `task/${id}`,
+          Option.some(diff.before),
+          write,
+          () => Option.some(change.comment === undefined ? diff.after : { ...diff.after, comment: change.comment })
+        )
+        return yield* task(id)
+      })
 
       return Board.of({
         spaces: spaces.all,
 
-        addSpace: (input) =>
-          Effect.gen(function* () {
-            const position = (yield* spaces.all).length
-            const added = new Space.Space({
-              id: yield* Id.generate(Space.SpaceId),
-              name: input.name,
-              color: input.color,
-              position,
-              calendar: null,
-              default: false,
-              archived: false
-            })
-            return yield* run(
-              "work.space.added",
-              `space/${added.id}`,
-              Option.none(),
-              Effect.as(spaces.insert(added), added),
-              (result) => Option.some(Global.snapshot(Space.Space, result))
-            )
-          }),
+        addSpace: Effect.fn("Board.addSpace")(function* (input) {
+          const position = (yield* spaces.all).length
+          const added = new Space.Space({
+            id: yield* Id.generate(Space.SpaceId),
+            name: input.name,
+            color: input.color,
+            position,
+            calendar: null,
+            default: false,
+            archived: false
+          })
+          return yield* run(
+            "work.space.added",
+            `space/${added.id}`,
+            Option.none(),
+            Effect.as(spaces.insert(added), added),
+            (result) => Option.some(Global.snapshot(Space.Space, result))
+          )
+        }),
 
-        changeSpace: (id, change) =>
-          Effect.gen(function* () {
-            const before = yield* space(id)
-            if (change.default === true && before.archived) {
-              return yield* refuse(
-                "work.space.archived",
-                `The space ${before.name} is archived, so it cannot be the default.`
-              )
-            }
-            if (change.calendar !== undefined && change.calendar !== null) yield* personal(change.calendar)
-            const after = new Space.Space({ ...before, ...change, default: change.default ?? before.default })
-            const diff = Global.changed(Global.snapshot(Space.Space, before), Global.snapshot(Space.Space, after))
-            return yield* run(
-              "work.space.changed",
-              `space/${id}`,
-              Option.some(diff.before),
-              Effect.as(spaces.update(after), after),
-              () => Option.some(diff.after)
-            )
-          }),
-
-        archiveSpace: (id) =>
-          Effect.gen(function* () {
-            const before = yield* space(id)
-            if (before.default) {
-              return yield* refuse(
-                "work.space.default",
-                `${before.name} is the default space, which cannot be archived.`,
-                "Make another space the default first."
-              )
-            }
-            if (before.archived) return before
-            const after = new Space.Space({ ...before, archived: true })
-            return yield* run(
+        changeSpace: Effect.fn("Board.changeSpace")(function* (id, change) {
+          const before = yield* space(id)
+          if (change.default === true && before.archived) {
+            return yield* refuse(
               "work.space.archived",
-              `space/${id}`,
-              Option.some({ archived: false }),
-              Effect.as(spaces.archive(id, yield* now), after),
-              () => Option.some({ archived: true })
+              `The space ${before.name} is archived, so it cannot be the default.`
             )
-          }),
+          }
+          if (change.calendar !== undefined && change.calendar !== null) yield* personal(change.calendar)
+          const after = new Space.Space({ ...before, ...change, default: change.default ?? before.default })
+          const diff = Global.changed(Global.snapshot(Space.Space, before), Global.snapshot(Space.Space, after))
+          return yield* run(
+            "work.space.changed",
+            `space/${id}`,
+            Option.some(diff.before),
+            Effect.as(spaces.update(after), after),
+            () => Option.some(diff.after)
+          )
+        }),
+
+        archiveSpace: Effect.fn("Board.archiveSpace")(function* (id) {
+          const before = yield* space(id)
+          if (before.default) {
+            return yield* refuse(
+              "work.space.default",
+              `${before.name} is the default space, which cannot be archived.`,
+              "Make another space the default first."
+            )
+          }
+          if (before.archived) return before
+          const after = new Space.Space({ ...before, archived: true })
+          return yield* run(
+            "work.space.archived",
+            `space/${id}`,
+            Option.some({ archived: false }),
+            Effect.as(spaces.archive(id, yield* now), after),
+            () => Option.some({ archived: true })
+          )
+        }),
 
         projects: (inSpace) => projects.list({ space: inSpace }),
 
-        project: (id) =>
-          Effect.gen(function* () {
-            const found = yield* project(id)
-            return new ProjectDetail.ProjectDetail({
-              ...found,
-              spent: Blocks.spent(yield* storedBlocks.ofProject(id), yield* DateTime.now),
-              tasks: yield* tasks.list({ project: id })
-            })
-          }),
+        project: Effect.fn("Board.project")(function* (id) {
+          const found = yield* project(id)
+          return new ProjectDetail.ProjectDetail({
+            ...found,
+            spent: Blocks.spent(yield* storedBlocks.ofProject(id), yield* DateTime.now),
+            tasks: yield* tasks.list({ project: id })
+          })
+        }),
 
-        addProject: (input) =>
-          Effect.gen(function* () {
-            const home = input.space === undefined ? yield* spaces.defaultSpace : yield* open(input.space)
-            const added = new Project.Project({
-              id: yield* Id.generate(Project.ProjectId),
-              space: home.id,
-              name: input.name,
-              status: input.status ?? "active",
-              deadline: input.deadline ?? null,
-              description: input.description ?? null
-            })
-            return yield* run(
-              "work.project.added",
-              `project/${added.id}`,
-              Option.none(),
-              Effect.as(projects.insert(added), added),
-              (result) => Option.some(Global.snapshot(Project.Project, result))
-            )
-          }),
+        addProject: Effect.fn("Board.addProject")(function* (input) {
+          const home = input.space === undefined ? yield* spaces.defaultSpace : yield* open(input.space)
+          const added = new Project.Project({
+            id: yield* Id.generate(Project.ProjectId),
+            space: home.id,
+            name: input.name,
+            status: input.status ?? "active",
+            deadline: input.deadline ?? null,
+            description: input.description ?? null
+          })
+          return yield* run(
+            "work.project.added",
+            `project/${added.id}`,
+            Option.none(),
+            Effect.as(projects.insert(added), added),
+            (result) => Option.some(Global.snapshot(Project.Project, result))
+          )
+        }),
 
-        changeProject: (id, change) =>
-          Effect.gen(function* () {
-            const before = yield* project(id)
-            if (change.space !== undefined && change.space !== before.space) yield* open(change.space)
-            const after = new Project.Project({ ...before, ...change })
-            const diff = Global.changed(
-              Global.snapshot(Project.Project, before),
-              Global.snapshot(Project.Project, after)
-            )
-            return yield* run(
-              "work.project.changed",
-              `project/${id}`,
-              Option.some(diff.before),
-              Effect.as(projects.update(after), after),
-              () => Option.some(diff.after)
-            )
-          }),
+        changeProject: Effect.fn("Board.changeProject")(function* (id, change) {
+          const before = yield* project(id)
+          if (change.space !== undefined && change.space !== before.space) yield* open(change.space)
+          const after = new Project.Project({ ...before, ...change })
+          const diff = Global.changed(Global.snapshot(Project.Project, before), Global.snapshot(Project.Project, after))
+          return yield* run(
+            "work.project.changed",
+            `project/${id}`,
+            Option.some(diff.before),
+            Effect.as(projects.update(after), after),
+            () => Option.some(diff.after)
+          )
+        }),
 
-        tasks: (filter) =>
-          Effect.gen(function* () {
-            const { updatedSince, ...rest } = filter
-            if (updatedSince === undefined) return yield* tasks.list(rest)
-            const since = DateTime.formatIso(yield* Time.toInstant(updatedSince))
-            return yield* tasks.list({ ...rest, updatedSince: since })
-          }),
+        tasks: Effect.fn("Board.tasks")(function* (filter) {
+          const { updatedSince, ...rest } = filter
+          if (updatedSince === undefined) return yield* tasks.list(rest)
+          const since = DateTime.formatIso(yield* Time.toInstant(updatedSince))
+          return yield* tasks.list({ ...rest, updatedSince: since })
+        }),
 
         task,
 
-        addTask: (input) =>
-          Effect.gen(function* () {
-            const author = yield* speaker
-            const inProject = input.project === undefined ? Option.none() : Option.some(yield* project(input.project))
-            const home = yield* Option.match(inProject, {
-              onSome: (found) => open(found.space),
-              onNone: () => (input.space === undefined ? spaces.defaultSpace : open(input.space))
-            })
-            const assignee = input.assignee ?? "owner"
-            yield* assignable(assignee)
-            const at = yield* now
-            const status = input.status ?? (author === "owner" ? "todo" : "inbox")
-            const id = yield* Id.generate(Task.TaskId)
-            const row: TaskRepository.TaskColumns = {
-              title: input.title,
-              body: input.body ?? "",
-              status,
-              assignee,
-              priority: input.priority ?? "normal",
-              deadline: input.deadline ?? null,
-              estimate: input.estimate ?? null,
-              project: Option.match(inProject, { onNone: () => null, onSome: (found) => found.id }),
-              space: home.id
-            }
-            yield* run("work.task.added", `task/${id}`, Option.none(), tasks.insert(id, row, at), () =>
-              Option.some(row)
-            )
-            return yield* task(id)
-          }),
+        addTask: Effect.fn("Board.addTask")(function* (input) {
+          const author = yield* speaker
+          const inProject = input.project === undefined ? Option.none() : Option.some(yield* project(input.project))
+          const home = yield* Option.match(inProject, {
+            onSome: (found) => open(found.space),
+            onNone: () => (input.space === undefined ? spaces.defaultSpace : open(input.space))
+          })
+          const assignee = input.assignee ?? "owner"
+          yield* assignable(assignee)
+          const at = yield* now
+          const status = input.status ?? (author === "owner" ? "todo" : "inbox")
+          const id = yield* Id.generate(Task.TaskId)
+          const row: TaskRepository.TaskColumns = {
+            title: input.title,
+            body: input.body ?? "",
+            status,
+            assignee,
+            priority: input.priority ?? "normal",
+            deadline: input.deadline ?? null,
+            estimate: input.estimate ?? null,
+            project: Option.match(inProject, { onNone: () => null, onSome: (found) => found.id }),
+            space: home.id
+          }
+          yield* run("work.task.added", `task/${id}`, Option.none(), tasks.insert(id, row, at), () => Option.some(row))
+          return yield* task(id)
+        }),
 
         changeTask,
 
-        deleteTask: (id) =>
-          Effect.gen(function* () {
-            const { summary, body } = yield* stored(id)
-            const current = yield* DateTime.now
-            if ((yield* storedBlocks.ofTask(id)).some((row) => Blocks.started(row, current)))
-              return Option.some(yield* changeTask(id, { status: "done" }))
-            yield* blocks.release(id)
-            yield* run(
-              "work.task.deleted",
-              `task/${id}`,
-              Option.some({ ...Global.snapshot(Task.TaskSummary, summary), body }),
-              tasks.delete(id),
-              () => Option.none()
-            )
-            return Option.none()
-          }),
+        deleteTask: Effect.fn("Board.deleteTask")(function* (id) {
+          const { summary, body } = yield* stored(id)
+          const current = yield* DateTime.now
+          if ((yield* storedBlocks.ofTask(id)).some((row) => Blocks.started(row, current)))
+            return Option.some(yield* changeTask(id, { status: "done" }))
+          yield* blocks.release(id)
+          yield* run(
+            "work.task.deleted",
+            `task/${id}`,
+            Option.some({ ...Global.snapshot(Task.TaskSummary, summary), body }),
+            tasks.delete(id),
+            () => Option.none()
+          )
+          return Option.none()
+        }),
 
-        comment: (id, input) =>
-          Effect.gen(function* () {
-            yield* stored(id)
-            const author = yield* speaker
-            const at = yield* now
-            const added = { id: yield* Id.generate(Task.CommentId), author, at, ...input }
-            yield* run(
-              "work.task.commented",
-              `task/${id}`,
-              Option.none(),
-              Effect.andThen(tasks.addComment(id, added), tasks.touch(id, at)),
-              () => Option.some({ author, text: input.text, link: input.link ?? null })
-            )
-            return yield* task(id)
-          }),
+        comment: Effect.fn("Board.comment")(function* (id, input) {
+          yield* stored(id)
+          const author = yield* speaker
+          const at = yield* now
+          const added = { id: yield* Id.generate(Task.CommentId), author, at, ...input }
+          yield* run(
+            "work.task.commented",
+            `task/${id}`,
+            Option.none(),
+            Effect.andThen(tasks.addComment(id, added), tasks.touch(id, at)),
+            () => Option.some({ author, text: input.text, link: input.link ?? null })
+          )
+          return yield* task(id)
+        }),
 
-        link: (id, url) =>
-          Effect.gen(function* () {
-            yield* stored(id)
-            const at = yield* now
-            yield* run(
-              "work.task.linked",
-              `task/${id}`,
-              Option.none(),
-              Effect.andThen(tasks.addLink(id, url), tasks.touch(id, at)),
-              () => Option.some({ url })
-            )
-            return yield* task(id)
-          }),
+        link: Effect.fn("Board.link")(function* (id, url) {
+          yield* stored(id)
+          const at = yield* now
+          yield* run(
+            "work.task.linked",
+            `task/${id}`,
+            Option.none(),
+            Effect.andThen(tasks.addLink(id, url), tasks.touch(id, at)),
+            () => Option.some({ url })
+          )
+          return yield* task(id)
+        }),
 
-        unlink: (id, url) =>
-          Effect.gen(function* () {
-            yield* stored(id)
-            const at = yield* now
-            yield* run(
-              "work.task.unlinked",
-              `task/${id}`,
-              Option.some({ url }),
-              Effect.andThen(tasks.removeLink(id, url), tasks.touch(id, at)),
-              () => Option.none()
-            )
-            return yield* task(id)
-          })
+        unlink: Effect.fn("Board.unlink")(function* (id, url) {
+          yield* stored(id)
+          const at = yield* now
+          yield* run(
+            "work.task.unlinked",
+            `task/${id}`,
+            Option.some({ url }),
+            Effect.andThen(tasks.removeLink(id, url), tasks.touch(id, at)),
+            () => Option.none()
+          )
+          return yield* task(id)
+        })
       })
     })
   )
