@@ -42,13 +42,29 @@
     "confirmDay": "Potvrdit návrhy dne {{day}}",
     "refused": "{{title}} zůstává návrhem: {{reason}}"
   },
-  "planner": {
-    "title": "Plánovat úkoly",
-    "close": "Zavřít",
-    "search": "Hledat úkoly",
-    "hint": "Přetáhni úkol do mřížky a naplánuješ blok.",
-    "empty": "Žádné otevřené úkoly."
+  "panel": {
+    "label": "Plán, inbox a revize",
+    "tab": {
+      "plan": "Plán",
+      "inbox": "Inbox",
+      "review": "Revize"
+    },
+    "hint": "Přetáhni úkol do mřížky a naplánuješ pracovní blok.",
+    "thisWeek": "Termín tento týden",
+    "later": "Termín později",
+    "undated": "Bez termínu",
+    "invitations": "Pozvánky k odpovědi",
+    "unsorted": "Zachycené, neroztříděné",
+    "review": "Agenti čekají na tebe",
+    "remaining": "zbývá {{time}}",
+    "back": "Zpět na {{tab}}"
   },
+  "hours": {
+    "day": "{{work}} práce · {{meetings}} schůzek tento den",
+    "week": "{{work}} práce · {{meetings}} schůzek tento týden",
+    "month": "{{work}} práce · {{meetings}} schůzek tento měsíc"
+  },
+  "deadline": "Termín: {{title}}",
   "event": {
     "new": "Nová událost",
     "newDraft": "Nový návrh události",
@@ -97,7 +113,6 @@
     "openTask": "Otevřít úkol",
     "moveBlock": "Přesunout",
     "removeBlock": "Odebrat blok",
-    "close": "Zavřít",
     "state": {
       "draft": "Návrh pracovního bloku",
       "planned": "Naplánovaný pracovní blok",

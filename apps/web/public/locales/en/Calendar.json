@@ -38,13 +38,29 @@
     "confirmDay": "Confirm the drafts of {{day}}",
     "refused": "{{title}} stays a draft: {{reason}}"
   },
-  "planner": {
-    "title": "Plan tasks",
-    "close": "Close",
-    "search": "Search tasks",
-    "hint": "Drag a task onto the grid to plan a block.",
-    "empty": "No open tasks."
+  "panel": {
+    "label": "Plan, inbox and review",
+    "tab": {
+      "plan": "Plan",
+      "inbox": "Inbox",
+      "review": "Review"
+    },
+    "hint": "Drag a task onto the grid to plan a work block.",
+    "thisWeek": "Due this week",
+    "later": "Due later",
+    "undated": "No deadline",
+    "invitations": "Invitations to answer",
+    "unsorted": "Captured, not sorted",
+    "review": "Agents wait for you",
+    "remaining": "{{time}} left",
+    "back": "Back to {{tab}}"
   },
+  "hours": {
+    "day": "{{work}} work · {{meetings}} meetings this day",
+    "week": "{{work}} work · {{meetings}} meetings this week",
+    "month": "{{work}} work · {{meetings}} meetings this month"
+  },
+  "deadline": "Deadline: {{title}}",
   "event": {
     "new": "New event",
     "newDraft": "New draft event",
@@ -93,7 +109,6 @@
     "openTask": "Open task",
     "moveBlock": "Move",
     "removeBlock": "Remove block",
-    "close": "Close",
     "state": {
       "draft": "Draft work block",
       "planned": "Planned work block",

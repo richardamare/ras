@@ -58,6 +58,7 @@ export function EventBlock({
       onPointerDown={grabWith(onGrab, "move")}
       data-item={event.id}
       data-show-as={event.showAs}
+      data-rsvp={event.rsvp}
       data-draft={event.draft !== null}
       className={Utils.cn(
         "calendar-event absolute top-(--event-top) left-(--event-left) z-10 flex h-(--event-height) w-(--event-width) min-w-0 flex-col overflow-hidden rounded-md border-l-4 px-1.5 text-start text-xs leading-snug select-none hover:z-30 focus-visible:z-30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
@@ -151,6 +152,7 @@ export function Chip({ item, color, onOpen }: { item: Grid.Item; color: string; 
       onClick={onOpen}
       data-item={event.id}
       data-show-as={event.showAs}
+      data-rsvp={event.rsvp}
       data-draft={event.draft !== null}
       className={Utils.cn(
         "calendar-event flex min-w-0 items-center gap-1 rounded-sm border-l-4 px-1.5 py-0.5 text-start text-xs font-semibold",
@@ -162,6 +164,35 @@ export function Chip({ item, color, onOpen }: { item: Grid.Item; color: string; 
       {!event.allDay && (
         <span className="ms-auto shrink-0 font-normal tabular-nums opacity-80">{event.start.slice(11)}</span>
       )}
+    </button>
+  )
+}
+
+/** A task due that day, in the all-day row; red once the day has passed. */
+export function DeadlineChip({
+  task,
+  overdue,
+  onOpen
+}: {
+  task: Api.TaskSummaryEncoded
+  overdue: boolean
+  onOpen: () => void
+}) {
+  const { t } = ReactI18next.useTranslation("Calendar")
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={t("deadline", { title: task.title })}
+      className={Utils.cn(
+        "flex min-w-0 items-center gap-1 rounded-sm border px-1 py-0.5 text-start text-xs",
+        overdue
+          ? "border-destructive/40 bg-destructive/10 text-destructive"
+          : "border-warning/40 bg-warning-soft text-warning"
+      )}
+    >
+      <LucideReact.FlagIcon className="size-3 shrink-0" aria-hidden="true" />
+      <span className="truncate font-medium">{task.title}</span>
     </button>
   )
 }

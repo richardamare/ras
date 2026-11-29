@@ -46,10 +46,12 @@ export function WeekPreview({ hidden }: { hidden: ReadonlySet<number> }) {
             days={days}
             events={drawn.events}
             blocks={drawn.blocks}
+            tasks={[]}
             now={now}
             colorOf={(calendar) => colors.get(calendar) ?? "var(--primary)"}
             canMove={() => false}
             onOpen={ignore}
+            onOpenTask={ignore}
             onCreate={ignore}
             onMove={ignore}
             onPlanTask={ignore}
