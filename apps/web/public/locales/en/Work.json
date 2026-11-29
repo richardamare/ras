@@ -14,7 +14,9 @@
     "estimate": "Estimate",
     "project": "Project",
     "title": "Task",
-    "next": "Next block"
+    "time": "Time",
+    "calendar": "In the calendar",
+    "space": "Space"
   },
   "status": {
     "inbox": "Inbox",
@@ -40,7 +42,15 @@
     "search": "Search tasks",
     "open": "Open",
     "all": "All",
-    "noMatch": "No task matches."
+    "noMatch": "No task matches.",
+    "show": "Show",
+    "groupBy": "Group by",
+    "grouping": {
+      "project": "Project",
+      "status": "Status",
+      "deadline": "Deadline"
+    },
+    "remaining": "{{time}} to plan"
   },
   "day": {
     "today": "Today",
@@ -127,5 +137,42 @@
   "running": {
     "label": "Running work block",
     "none": "Nothing running"
+  },
+  "deadline": {
+    "overdue": "Overdue",
+    "today": "Today",
+    "week": "This week",
+    "later": "Later",
+    "none": "No deadline"
+  },
+  "time": {
+    "spent": "{{spent}} spent",
+    "ofEstimate": "{{spent}} of {{estimate}}",
+    "bar": "{{spent}} spent, {{planned}} planned, {{left}} to plan"
+  },
+  "next": {
+    "running": "Running since {{time}}",
+    "draft": "draft",
+    "needs": "Needs {{time}}",
+    "covered": "Fully planned",
+    "noEstimate": "No estimate"
+  },
+  "projectStatus": {
+    "active": "Active",
+    "paused": "Paused",
+    "done": "Done"
+  },
+  "project": {
+    "menu": "Edit project {{name}}",
+    "rename": "Rename",
+    "name": "Project name",
+    "describe": "Edit description",
+    "description": "Description",
+    "descriptionTitle": "Description of {{name}}",
+    "descriptionHint": "A few lines on what the project is for."
+  },
+  "panel": {
+    "label": "Task",
+    "close": "Close task"
   }
 }

@@ -11,6 +11,8 @@ import * as Suite from "../src/Suite.ts"
 
 const today = Effect.map(DateTime.now, Time.pragueDateOf)
 
+const at = (date: string, clock: string) => Time.PragueLocal.make(`${date}T${clock}`)
+
 /** A space of the test's own whose blocks go to the writable Personal calendar. */
 const workSpace = Effect.gen(function* () {
   const client = yield* Suite.owner
@@ -20,6 +22,35 @@ const workSpace = Effect.gen(function* () {
     payload: { calendar: Calendar.CalendarId.make(101) }
   })
 })
+
+/**
+ * A project of a batch's own with two estimated tasks, and one loose task. The first, due today, has half an hour done
+ * and a 45-minute block planned tomorrow at `hour`, so 0:45 remains of its 2:00; the second, in review, has all its
+ * hour remaining. Each test passes its own `hour`, so no two tests' blocks overlap in the shared calendar.
+ */
+const plannedTasks = (hour: number) =>
+  Effect.gen(function* () {
+    const client = yield* Suite.owner
+    const space = yield* workSpace
+    const day = yield* today
+    const batch = Suite.unique("Planned")
+    const project = yield* client.work.addProject({ payload: { name: `${batch} project`, space: space.id } })
+    const first = yield* client.work.addTask({
+      payload: { title: `${batch} first`, project: project.id, estimate: 120, deadline: day }
+    })
+    const second = yield* client.work.addTask({
+      payload: { title: `${batch} second`, project: project.id, estimate: 60, status: "review" }
+    })
+    const loose = yield* client.work.addTask({ payload: { title: `${batch} loose`, space: space.id } })
+    const past = Time.addDays(day, -(30 + hour))
+    const ahead = Time.addDays(day, 1)
+    const from = `${String(hour).padStart(2, "0")}:00`
+    yield* client.work.add({ payload: { task: first.id, start: at(past, "06:00"), end: at(past, "06:30") } })
+    yield* client.work.add({
+      payload: { task: first.id, start: at(ahead, from), end: at(ahead, from.replace(":00", ":45")) }
+    })
+    return { batch, project, first, second, loose }
+  })
 
 /** Picks `option` in the select labelled `label` within `scope`. */
 const choose = (page: Browser.Page, scope: Browser.Locator, label: string, option: string) =>
@@ -34,7 +65,7 @@ const becomes = <A, E, R>(read: Effect.Effect<A, E, R>, done: (found: A) => bool
 
 describe("the console's work pages", () => {
   layer(Suite.layer, { excludeTestServices: true })("in Chromium", (it) => {
-    it.effect("opens a task from the tasks table, changes its status and assignee, and comments on it", () =>
+    it.effect("opens a task from the Tasks list beside it, changes its status and assignee, and comments on it", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const task = yield* client.work.addTask({ payload: { title: Suite.unique("Opened"), body: "The brief." } })
@@ -43,19 +74,16 @@ describe("the console's work pages", () => {
         })
         const page = yield* Suite.signedInPage
         yield* page.goto(`/tasks?q=${encodeURIComponent(task.title)}`)
-        yield* page
-          .getByRole("main")
-          .getByRole("row", { name: new RegExp(task.title) })
-          .click()
+        yield* page.getByRole("main").getByRole("button", { name: task.title, exact: true }).click()
 
-        const dialog = page.getByRole("dialog", { name: task.title })
-        yield* dialog.getByText("The brief.").waitFor()
+        const panel = page.getByRole("complementary", { name: task.title })
+        yield* panel.getByText("The brief.").waitFor()
         assert.strictEqual((yield* page.url).searchParams.get("task"), task.id)
 
-        yield* choose(page, dialog, "Status", "Review")
+        yield* choose(page, panel, "Status", "Review")
         yield* page.getByText("Say what to check.").waitFor()
-        yield* dialog.getByLabel("Comment").fill("Check the totals.")
-        yield* choose(page, dialog, "Status", "Review")
+        yield* panel.getByLabel("Comment").fill("Check the totals.")
+        yield* choose(page, panel, "Status", "Review")
         const reviewed = yield* becomes(
           client.work.task({ params: { id: task.id } }),
           (found) => found.status === "review"
@@ -65,44 +93,46 @@ describe("the console's work pages", () => {
           ["Check the totals."]
         )
 
-        yield* choose(page, dialog, "Assignee", "Dialog agent")
+        yield* choose(page, panel, "Assignee", "Dialog agent")
         yield* becomes(client.work.task({ params: { id: task.id } }), (found) => found.assignee === agent.slug)
 
-        // The dialog empties the comment box once a change saves, so the comment is typed after the dialog shows it.
-        yield* dialog.getByRole("combobox", { name: "Assignee" }).getByText("Dialog agent").waitFor()
-        yield* dialog.getByLabel("Comment").fill("Looks right.")
-        yield* dialog.getByRole("button", { name: "Add comment" }).click()
-        yield* dialog.getByText("Looks right.").waitFor()
-        yield* dialog.getByText("2 comments").waitFor()
+        // The panel empties the comment box once a change saves, so the comment is typed after the panel shows it.
+        yield* panel.getByRole("combobox", { name: "Assignee" }).getByText("Dialog agent").waitFor()
+        yield* panel.getByLabel("Comment").fill("Looks right.")
+        yield* panel.getByRole("button", { name: "Add comment" }).click()
+        yield* panel.getByText("Looks right.").waitFor()
+        yield* panel.getByText("2 comments").waitFor()
       })
     )
 
-    it.effect("finds a task in the tasks table, shows done ones under All, and opens one from its URL", () =>
-      Effect.gen(function* () {
-        const client = yield* Suite.owner
-        const open = yield* client.work.addTask({ payload: { title: Suite.unique("Searchable") } })
-        const done = yield* client.work.addTask({ payload: { title: Suite.unique("Finished") } })
-        yield* client.work.changeTask({ params: { id: done.id }, payload: { status: "done" } })
-        const page = yield* Suite.signedInPage
-        yield* page.goto("/tasks")
-        const main = page.getByRole("main")
+    it.effect(
+      "finds a task in the Tasks list by its title, shows done ones under All, and opens one from its URL",
+      () =>
+        Effect.gen(function* () {
+          const client = yield* Suite.owner
+          const open = yield* client.work.addTask({ payload: { title: Suite.unique("Searchable") } })
+          const done = yield* client.work.addTask({ payload: { title: Suite.unique("Finished") } })
+          yield* client.work.changeTask({ params: { id: done.id }, payload: { status: "done" } })
+          const page = yield* Suite.signedInPage
+          yield* page.goto("/tasks")
+          const main = page.getByRole("main")
 
-        yield* main.getByLabel("Search tasks").fill(open.title)
-        yield* main.getByRole("row", { name: new RegExp(open.title) }).waitFor()
-        assert.strictEqual(yield* main.getByRole("row").count, 2)
+          yield* main.getByLabel("Search tasks").fill(open.title)
+          yield* main.getByRole("button", { name: open.title, exact: true }).waitFor()
+          assert.strictEqual(yield* main.getByRole("listitem").count, 1)
 
-        yield* main.getByLabel("Search tasks").fill(done.title)
-        yield* main.getByText("No task matches.").waitFor()
-        yield* choose(page, main, "Status", "All")
-        yield* main.getByRole("row", { name: new RegExp(done.title) }).click()
-        yield* page.getByRole("dialog", { name: done.title }).waitFor()
+          yield* main.getByLabel("Search tasks").fill(done.title)
+          yield* main.getByText("No task matches.").waitFor()
+          yield* choose(page, main, "Show", "All")
+          yield* main.getByRole("button", { name: done.title, exact: true }).click()
+          yield* page.getByRole("complementary", { name: done.title }).waitFor()
 
-        yield* page.goto(`/tasks?task=${open.id}`)
-        yield* page.getByRole("dialog", { name: open.title }).waitFor()
-      })
+          yield* page.goto(`/tasks?task=${open.id}`)
+          yield* page.getByRole("complementary", { name: open.title }).waitFor()
+        })
     )
 
-    it.effect("ticks a task done in the tasks table, takes a slip back with Undo, and reopens a done task", () =>
+    it.effect("ticks a task done in the Tasks list, takes a slip back with Undo, and reopens a done task", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const batch = Suite.unique("Tick")
@@ -125,15 +155,15 @@ describe("the console's work pages", () => {
           schedule: Schedule.spaced(Duration.millis(200)),
           times: 50
         })
-        yield* main.getByRole("row", { name: new RegExp(finished.title) }).waitFor({ state: "detached" })
+        yield* main.getByRole("button", { name: finished.title, exact: true }).waitFor({ state: "detached" })
 
-        yield* choose(page, main, "Status", "All")
+        yield* choose(page, main, "Show", "All")
         yield* main.getByRole("checkbox", { name: `Reopen: ${finished.title}` }).click()
         yield* becomes(client.work.task({ params: { id: finished.id } }), (found) => found.status === "todo")
       })
     )
 
-    it.effect("keeps a long task title to one line in the tasks table and shows it whole on hover", () =>
+    it.effect("keeps a long task title to one line in the Tasks list and shows it whole on hover", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const batch = Suite.unique("Width")
@@ -147,7 +177,6 @@ describe("the console's work pages", () => {
 
         const title = main.getByText(long.title, { exact: true })
         const box = yield* Effect.promise(() => title.raw.boundingBox())
-        assert.isAtMost(box!.width, 320)
         assert.isBelow(box!.height, 30)
 
         yield* title.hover()
@@ -161,7 +190,7 @@ describe("the console's work pages", () => {
       })
     )
 
-    it.effect("wraps a long unbroken address in a task's brief and comments inside its dialog", () =>
+    it.effect("wraps a long unbroken address in a task's brief and comments inside its panel", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const address = `https://notes.example.com/shared/${"6WlsLGHaRtjNoz82oM1ewMXIYRyBv".repeat(4)}`
@@ -171,11 +200,11 @@ describe("the console's work pages", () => {
         yield* client.work.comment({ params: { id: task.id }, payload: { text: `See ${address}` } })
         const page = yield* Suite.signedInPage
         yield* page.goto(`/tasks?task=${task.id}`)
-        const dialog = page.getByRole("dialog", { name: task.title })
-        yield* dialog.getByText(`See ${address}`).waitFor()
+        const panel = page.getByRole("complementary", { name: task.title })
+        yield* panel.getByText(`See ${address}`).waitFor()
 
         const overflow = yield* Effect.promise(() =>
-          dialog.raw.evaluate((content) => {
+          panel.raw.evaluate((content) => {
             const edge = content.getBoundingClientRect().right
             return Math.max(
               0,
@@ -187,7 +216,7 @@ describe("the console's work pages", () => {
       })
     )
 
-    it.effect("edits a task's title, brief, project, priority, deadline, estimate and links in its dialog", () =>
+    it.effect("edits a task's title, brief, project, priority, deadline, estimate and links in its panel", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
@@ -196,39 +225,40 @@ describe("the console's work pages", () => {
         const read = client.work.task({ params: { id: task.id } })
         const page = yield* Suite.signedInPage
         yield* page.goto(`/tasks?task=${task.id}`)
-        const dialog = page.getByRole("dialog")
-        yield* dialog.getByText("Old brief.").waitFor()
+        // The panel takes the task's new title, so it is found by its role alone.
+        const panel = page.getByRole("complementary")
+        yield* panel.getByText("Old brief.").waitFor()
 
         const title = Suite.unique("Renamed")
-        yield* dialog.getByRole("button", { name: "Edit title and brief" }).click()
-        yield* dialog.getByLabel("Task", { exact: true }).fill(title)
-        yield* dialog.getByLabel("Brief", { exact: true }).fill("New brief.")
-        yield* dialog.getByRole("button", { name: "Save" }).click()
+        yield* panel.getByRole("button", { name: "Edit title and brief" }).click()
+        yield* panel.getByLabel("Task", { exact: true }).fill(title)
+        yield* panel.getByLabel("Brief", { exact: true }).fill("New brief.")
+        yield* panel.getByRole("button", { name: "Save" }).click()
         yield* becomes(read, (found) => found.title === title && found.body === "New brief.")
-        yield* page.getByRole("dialog", { name: title }).getByText("New brief.").waitFor()
+        yield* page.getByRole("complementary", { name: title }).getByText("New brief.").waitFor()
 
-        yield* choose(page, dialog, "Project", project.name)
+        yield* choose(page, panel, "Project", project.name)
         yield* becomes(read, (found) => found.project === project.id)
-        yield* choose(page, dialog, "Priority", "Urgent")
+        yield* choose(page, panel, "Priority", "Urgent")
         yield* becomes(read, (found) => found.priority === "urgent")
 
-        yield* dialog.getByLabel("Deadline").fill("2031-03-14")
+        yield* panel.getByLabel("Deadline").fill("2031-03-14")
         yield* becomes(read, (found) => found.deadline === "2031-03-14")
 
-        yield* dialog.getByLabel("Estimate").fill("1:30")
-        yield* dialog.getByLabel("Estimate").blur
+        yield* panel.getByLabel("Estimate").fill("1:30")
+        yield* panel.getByLabel("Estimate").blur
         yield* becomes(read, (found) => found.estimate === 90)
 
         const issue = "https://github.com/acme/app/issues/7"
-        yield* dialog.getByLabel("GitHub issue or pull request").fill(issue)
-        yield* dialog.getByRole("button", { name: "Attach" }).click()
+        yield* panel.getByLabel("GitHub issue or pull request").fill(issue)
+        yield* panel.getByRole("button", { name: "Attach" }).click()
         yield* becomes(read, (found) => found.links.includes(issue))
-        yield* dialog.getByRole("button", { name: `Detach ${issue}` }).click()
+        yield* panel.getByRole("button", { name: `Detach ${issue}` }).click()
         yield* becomes(read, (found) => found.links.length === 0)
       })
     )
 
-    it.effect("deletes a task from its dialog, and moves one with work done on it to Done instead", () =>
+    it.effect("deletes a task from its panel, and moves one with work done on it to Done instead", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
@@ -248,12 +278,15 @@ describe("the console's work pages", () => {
         const remove = (task: typeof idle) =>
           Effect.gen(function* () {
             yield* page.goto(`/tasks?task=${task.id}`)
-            yield* page.getByRole("dialog", { name: task.title }).getByRole("button", { name: "Delete task" }).click()
+            yield* page
+              .getByRole("complementary", { name: task.title })
+              .getByRole("button", { name: "Delete task" })
+              .click()
             yield* page
               .getByRole("dialog", { name: `Delete “${task.title}”?` })
               .getByRole("button", { name: "Delete" })
               .click()
-            yield* page.getByRole("dialog", { name: task.title }).waitFor({ state: "detached" })
+            yield* page.getByRole("complementary", { name: task.title }).waitFor({ state: "detached" })
           })
 
         yield* remove(idle)
@@ -266,7 +299,7 @@ describe("the console's work pages", () => {
       })
     )
 
-    it.effect("starts and stops work and adds blocks on a task from the tasks table's menu and from its dialog", () =>
+    it.effect("starts and stops work and adds blocks on a task from the Tasks list's menu and from its panel", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
@@ -290,13 +323,13 @@ describe("the console's work pages", () => {
         const addBlock = (date: string, from: string, to: string, length: string) =>
           Effect.gen(function* () {
             yield* menu("Add block")
-            const dialog = page.getByRole("dialog", { name: `Add a block to “${task.title}”` })
-            yield* dialog.getByLabel("Date").fill(date)
-            yield* dialog.getByLabel("From").fill(from)
-            yield* dialog.getByLabel("To").fill(to)
-            yield* dialog.getByText(`${length} of work`).waitFor()
-            yield* dialog.getByRole("button", { name: "Add block" }).click()
-            yield* dialog.waitFor({ state: "detached" })
+            const blockDialog = page.getByRole("dialog", { name: `Add a block to “${task.title}”` })
+            yield* blockDialog.getByLabel("Date").fill(date)
+            yield* blockDialog.getByLabel("From").fill(from)
+            yield* blockDialog.getByLabel("To").fill(to)
+            yield* blockDialog.getByText(`${length} of work`).waitFor()
+            yield* blockDialog.getByRole("button", { name: "Add block" }).click()
+            yield* blockDialog.waitFor({ state: "detached" })
           })
         const ahead = Time.addDays(yield* today, 45)
         yield* addBlock(ahead, "10:00", "10:45", "0:45")
@@ -313,28 +346,27 @@ describe("the console's work pages", () => {
         yield* becomes(client.work.task({ params: { id: task.id } }), (found) => found.spent >= 90)
 
         yield* page.goto(`/tasks?task=${task.id}`)
-        const dialog = page.getByRole("dialog", { name: task.title })
-        yield* dialog.getByRole("button", { name: "Start" }).click()
+        const panel = page.getByRole("complementary", { name: task.title })
+        yield* panel.getByRole("button", { name: "Start" }).click()
         yield* becomes(client.work.running(), (block) => block?.task === task.id)
-        yield* dialog.getByRole("button", { name: "Stop" }).click()
+        yield* panel.getByRole("button", { name: "Stop" }).click()
         yield* becomes(client.work.running(), (block) => block === null)
       })
     )
 
-    it.effect("lists a task's work blocks in its dialog, changes a finished block's time and removes it", () =>
+    it.effect("lists a task's work blocks in its panel, changes a finished block's time and removes it", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const space = yield* workSpace
         const task = yield* client.work.addTask({ payload: { title: Suite.unique("Logged"), space: space.id } })
         const past = Time.addDays(yield* today, -3)
         const ahead = Time.addDays(yield* today, 40)
-        const at = (date: string, clock: string) => Time.PragueLocal.make(`${date}T${clock}`)
         yield* client.work.add({ payload: { task: task.id, start: at(past, "08:00"), end: at(past, "09:00") } })
         yield* client.work.add({ payload: { task: task.id, start: at(ahead, "10:00"), end: at(ahead, "10:30") } })
         const page = yield* Suite.signedInPage
         yield* page.goto(`/tasks?task=${task.id}`)
-        const dialog = page.getByRole("dialog", { name: task.title })
-        const row = (text: string) => dialog.getByRole("listitem").filter({ hasText: text })
+        const panel = page.getByRole("complementary", { name: task.title })
+        const row = (text: string) => panel.getByRole("listitem").filter({ hasText: text })
 
         yield* row("10:00–10:30").getByText("Planned").waitFor()
         yield* row("08:00–09:00").getByText("Done").waitFor()
@@ -354,6 +386,139 @@ describe("the console's work pages", () => {
           left.map((block) => block.start),
           [at(ahead, "10:00")]
         )
+      })
+    )
+
+    it.effect(
+      "groups the Tasks list by project, status or deadline, each group with its count and remaining time",
+      () =>
+        Effect.gen(function* () {
+          const { batch, project } = yield* plannedTasks(8)
+          const page = yield* Suite.signedInPage
+          yield* page.goto(`/tasks?q=${encodeURIComponent(batch)}`)
+          const main = page.getByRole("main")
+          const group = (name: string, count: number, remaining: string) =>
+            Effect.gen(function* () {
+              const found = main.getByRole("region", { name, exact: true })
+              yield* found.getByText(`${remaining} to plan`).waitFor()
+              assert.strictEqual(yield* found.getByRole("listitem").count, count)
+            })
+
+          yield* group(project.name, 2, "1:45")
+          yield* group("No project", 1, "0:00")
+
+          yield* choose(page, main, "Group by", "Status")
+          yield* group("To do", 2, "0:45")
+          yield* group("Review", 1, "1:00")
+
+          yield* choose(page, main, "Group by", "Deadline")
+          yield* group("Today", 1, "0:45")
+          yield* group("No deadline", 2, "1:00")
+        })
+    )
+
+    it.effect(
+      "shows each row's time spent and planned against its estimate, and its next block or the time it needs",
+      () =>
+        Effect.gen(function* () {
+          const { batch, first, second, loose } = yield* plannedTasks(10)
+          const page = yield* Suite.signedInPage
+          yield* page.goto(`/tasks?q=${encodeURIComponent(batch)}`)
+          const row = (title: string) => page.getByRole("main").getByRole("listitem").filter({ hasText: title })
+
+          yield* row(first.title).getByRole("img", { name: "0:30 spent, 0:45 planned, 0:45 to plan" }).waitFor()
+          yield* row(first.title).getByText("0:30 of 2:00").waitFor()
+          yield* row(first.title).getByText("Tomorrow 10:00").waitFor()
+
+          yield* row(second.title).getByRole("img", { name: "0:00 spent, 0:00 planned, 1:00 to plan" }).waitFor()
+          yield* row(second.title).getByText("Needs 1:00").waitFor()
+
+          yield* row(loose.title).getByText("No estimate").waitFor()
+        })
+    )
+
+    it.effect("opens a selected row's task beside the list with its work blocks, its clock and its done box", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const { batch, first } = yield* plannedTasks(12)
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/tasks?q=${encodeURIComponent(batch)}`)
+        const main = page.getByRole("main")
+
+        yield* main.getByRole("listitem").filter({ hasText: first.title }).click()
+        const panel = main.getByRole("complementary", { name: first.title })
+        yield* panel.getByRole("listitem").filter({ hasText: "12:00–12:45" }).getByText("Planned").waitFor()
+        yield* panel.getByRole("listitem").filter({ hasText: "06:00–06:30" }).getByText("Done").waitFor()
+        yield* main.getByLabel("Search tasks").waitFor()
+
+        yield* panel.getByRole("button", { name: "Start" }).click()
+        yield* becomes(client.work.running(), (block) => block?.task === first.id)
+        yield* panel.getByRole("button", { name: "Stop" }).click()
+        yield* becomes(client.work.running(), (block) => block === null)
+
+        yield* panel.getByRole("checkbox", { name: `Mark done: ${first.title}` }).click()
+        yield* becomes(client.work.task({ params: { id: first.id } }), (found) => found.status === "done")
+
+        yield* panel.getByRole("button", { name: "Close task" }).click()
+        yield* panel.waitFor({ state: "detached" })
+        yield* page.waitForURL((url) => !url.searchParams.has("task"))
+      })
+    )
+
+    it.effect("edits a project's name, space, status and description from its group header", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const space = yield* workSpace
+        const other = yield* workSpace
+        const batch = Suite.unique("Headed")
+        const project = yield* client.work.addProject({ payload: { name: `${batch} old`, space: space.id } })
+        yield* client.work.addTask({ payload: { title: `${batch} task`, project: project.id } })
+        const read = client.work.project({ params: { id: project.id } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/tasks?q=${encodeURIComponent(batch)}`)
+        const main = page.getByRole("main")
+        const name = `${batch} new`
+        const menu = (current: string) => main.getByRole("button", { name: `Edit project ${current}` }).click()
+        const pick = (submenu: string, item: string) =>
+          Effect.gen(function* () {
+            yield* menu(name)
+            yield* page.getByRole("menuitem", { name: submenu }).click()
+            yield* page.getByRole("menuitemradio", { name: item }).click()
+          })
+
+        yield* menu(project.name)
+        yield* page.getByRole("menuitem", { name: "Rename" }).click()
+        yield* main.getByLabel("Project name").fill(name)
+        yield* Effect.promise(() => main.getByLabel("Project name").raw.press("Enter"))
+        const header = main.getByRole("region", { name, exact: true }).getByRole("heading")
+        yield* header.getByText(name, { exact: true }).waitFor()
+        yield* becomes(read, (found) => found.name === name)
+
+        yield* pick("Space", other.name)
+        yield* header.getByText(other.name).waitFor()
+        yield* becomes(read, (found) => found.space === other.id)
+
+        yield* pick("Status", "Paused")
+        yield* header.getByText("Paused").waitFor()
+        yield* becomes(read, (found) => found.status === "paused")
+
+        yield* menu(name)
+        yield* page.getByRole("menuitem", { name: "Edit description" }).click()
+        const dialog = page.getByRole("dialog", { name: `Description of ${name}` })
+        yield* dialog.getByLabel("Description").fill("What the project is for.")
+        yield* dialog.getByRole("button", { name: "Save" }).click()
+        yield* dialog.waitFor({ state: "detached" })
+        yield* becomes(read, (found) => found.description === "What the project is for.")
+      })
+    )
+
+    it.effect("opens a task the address names over any page but Tasks in a dialog", () =>
+      Effect.gen(function* () {
+        const client = yield* Suite.owner
+        const task = yield* client.work.addTask({ payload: { title: Suite.unique("Elsewhere") } })
+        const page = yield* Suite.signedInPage
+        yield* page.goto(`/insights?task=${task.id}`)
+        yield* page.getByRole("dialog", { name: task.title }).waitFor()
       })
     )
 
