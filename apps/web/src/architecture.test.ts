@@ -6,7 +6,18 @@ import * as Vitest from "vitest"
 const root = Url.fileURLToPath(new URL(".", import.meta.url))
 
 /** Features lowest first: a feature imports only the features before it, and `shell` composes them all. */
-const featureOrder = ["tasks", "calendar", "board", "home", "tasks-table", "projects", "insights", "settings", "shell"]
+const featureOrder = [
+  "tasks",
+  "calendar",
+  "board",
+  "home",
+  "tasks-table",
+  "projects",
+  "insights",
+  "settings",
+  "shell",
+  "prototype"
+]
 
 const sources = (Fs.readdirSync(root, { recursive: true }) as Array<string>)
   .filter((path) => /\.tsx?$/.test(path) && !path.startsWith("lib/api/generated/") && !path.endsWith(".gen.ts"))

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ShellRouteImport } from './routes/_shell'
+import { Route as PrototypeRouteImport } from './routes/prototype'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
 import { Route as ShellBoardRouteImport } from './routes/_shell/board'
 import { Route as ShellCalendarRouteImport } from './routes/_shell/calendar'
@@ -24,6 +25,11 @@ import { Route as ShellSettingsConnectionsRouteImport } from './routes/_shell/se
 
 const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrototypeRoute = PrototypeRouteImport.update({
+  id: '/prototype',
+  path: '/prototype',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ShellIndexRoute = ShellIndexRouteImport.update({
@@ -85,6 +91,7 @@ const ShellSettingsConnectionsRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
+  '/prototype': typeof PrototypeRoute
   '/board': typeof ShellBoardRoute
   '/calendar': typeof ShellCalendarRoute
   '/insights': typeof ShellInsightsRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof ShellSettingsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/prototype': typeof PrototypeRoute
   '/board': typeof ShellBoardRoute
   '/calendar': typeof ShellCalendarRoute
   '/insights': typeof ShellInsightsRoute
@@ -111,6 +119,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_shell': typeof ShellRouteWithChildren
+  '/prototype': typeof PrototypeRoute
   '/_shell/board': typeof ShellBoardRoute
   '/_shell/calendar': typeof ShellCalendarRoute
   '/_shell/insights': typeof ShellInsightsRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/prototype'
     | '/board'
     | '/calendar'
     | '/insights'
@@ -139,6 +149,7 @@ export interface FileRouteTypes {
     | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/prototype'
     | '/board'
     | '/calendar'
     | '/insights'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_shell'
+    | '/prototype'
     | '/_shell/board'
     | '/_shell/calendar'
     | '/_shell/insights'
@@ -167,6 +179,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   ShellRoute: typeof ShellRouteWithChildren
+  PrototypeRoute: typeof PrototypeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -176,6 +189,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof ShellRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prototype': {
+      id: '/prototype'
+      path: '/prototype'
+      fullPath: '/prototype'
+      preLoaderRoute: typeof PrototypeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_shell/': {
@@ -300,6 +320,7 @@ const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   ShellRoute: ShellRouteWithChildren,
+  PrototypeRoute: PrototypeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
