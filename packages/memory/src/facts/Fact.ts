@@ -1,5 +1,6 @@
 import * as Arr from "effect/Array"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Registry from "../registry/Registry.ts"
@@ -56,15 +57,13 @@ export const split = (content: string): Result.Result<{ properties: Properties; 
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(content)
   if (match === null) return Result.fail("The file does not open with a `---` frontmatter block.")
   const [, yaml = "", body = ""] = match
-  let raw: unknown
-  try {
-    raw = Bun.YAML.parse(yaml)
-  } catch {
-    return Result.fail("The frontmatter is not valid YAML.")
-  }
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw))
-    return Result.fail("The frontmatter is not a set of properties.")
-  return Result.succeed({ properties: raw as Properties, text: body.trim() })
+  return Result.try({ try: () => Bun.YAML.parse(yaml), catch: () => "The frontmatter is not valid YAML." }).pipe(
+    Result.flatMap((raw) =>
+      Predicate.isObject(raw)
+        ? Result.succeed({ properties: raw as Properties, text: body.trim() })
+        : Result.fail("The frontmatter is not a set of properties.")
+    )
+  )
 }
 
 const noKind = `No kind in ${Registry.file} matches this path.`
