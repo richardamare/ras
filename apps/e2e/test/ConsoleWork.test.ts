@@ -512,7 +512,7 @@ describe("the console's work pages", () => {
       })
     )
 
-    it.effect("opens a task the address names over any page but Tasks in a dialog", () =>
+    it.effect("opens a task the address names in a dialog over a page without a task panel", () =>
       Effect.gen(function* () {
         const client = yield* Suite.owner
         const task = yield* client.work.addTask({ payload: { title: Suite.unique("Elsewhere") } })

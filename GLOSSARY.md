@@ -37,7 +37,7 @@ Insights read as a table: the time each project, task and meeting took in a peri
 _Avoid_: Time report, worklog
 
 **Panel**:
-The column beside the calendar's grid. Its tabs Plan, Inbox and Review list what waits on the owner, and a selected event or work block opens there in their place.
+The column beside the calendar's grid. Its tabs Plan, Inbox and Review list what waits on the owner, and a selected event, work block or task opens there in their place.
 _Avoid_: Drawer, sidebar, planner
 
 **Loose end**:

@@ -24,7 +24,7 @@ import * as Work from "@/features/tasks/lib/work"
 import * as Queries from "@/lib/api/generated/@tanstack/react-query.gen"
 import * as Prague from "@/lib/prague"
 import * as Utils from "@/lib/utils"
-import * as UseOpenTask from "@/features/tasks/hooks/use-open-task"
+import * as UseTaskParams from "@/features/tasks/hooks/use-task-params"
 import * as UseNow from "@/hooks/use-now"
 
 const newEventMinute = 9 * 60
@@ -32,7 +32,7 @@ const newEventMinute = 9 * 60
 export function CalendarPage() {
   const { t, i18n } = ReactI18next.useTranslation("Calendar")
   const [{ view, date, item: itemId }, setUrl] = Nuqs.useQueryStates(Url.params)
-  const openTask = UseOpenTask.useOpenTask()
+  const [{ task: taskId, comment }, setTask] = UseTaskParams.useTaskParams()
   const client = ReactQuery.useQueryClient()
   const now = UseNow.useNow(60_000)
   const today = now.slice(0, 10)
@@ -82,9 +82,20 @@ export function CalendarPage() {
     else moveEvent.mutate({ path: { id: item.event.id }, body })
   }
 
-  const openItem = (id: string) => void setUrl({ item: id }, { history: "push" })
+  /** The panel holds one detail at a time, so opening an item closes the task and opening a task closes the item. */
+  const openItem = (id: string) => {
+    void setUrl({ item: id }, { history: "push" })
+    void setTask({ task: null, comment: null }, { history: "push" })
+  }
   const open = (item: Grid.Item) => openItem(item.kind === "event" ? item.event.id : item.block.id)
-  const close = () => void setUrl({ item: null })
+  const openTask = (task: string) => {
+    void setUrl({ item: null }, { history: "push" })
+    void setTask({ task, comment: null }, { history: "push" })
+  }
+  const close = () => {
+    void setUrl({ item: null })
+    void setTask({ task: null, comment: null })
+  }
 
   const openedEvent = shownEvents.find((event) => event.id === itemId)
   const openedBlock = shownBlocks.find((block) => block.id === itemId)
@@ -221,6 +232,7 @@ export function CalendarPage() {
         </div>
         <CalendarPanel.CalendarPanel
           item={openedItem}
+          task={taskId === null ? null : { id: taskId, comment }}
           events={shownEvents}
           calendars={allCalendars}
           now={now}
